@@ -29,14 +29,16 @@ if config_env() == :prod and System.get_env("FLY_APP_NAME") do
   udp_ports = System.fetch_env!("VOICE_CHAT_UDP_PORTS")
 
   ice_port_range =
-    case Regex.run(~r/\A(\d+)-(\d+)\z/, udp_ports, capture: :all_but_first) do
-      [first, last] ->
-        String.to_integer(first)..String.to_integer(last)
-
-      nil ->
+    with [first, last] <- Regex.run(~r/\A(\d+)-(\d+)\z/, udp_ports, capture: :all_but_first),
+         {first, last} = {String.to_integer(first), String.to_integer(last)},
+         true <- 1024 <= first and first <= last and last <= 65535 do
+      first..last
+    else
+      _invalid ->
         raise """
         VOICE_CHAT_UDP_PORTS should name the voice chat's UDP ports as \
-        "first-last", such as "50000-50019", but it is #{inspect(udp_ports)}\
+        "first-last", between 1024 and 65535, such as "50000-50019", \
+        but it is #{inspect(udp_ports)}\
         """
     end
 

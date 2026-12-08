@@ -18,8 +18,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
       assert_hears(bob, alice, "alice")
       assert_hears(alice, bob, "bob")
 
-      refute_received {:client_rtp, ^alice, _track, "alice"}
-      refute_received {:client_rtp, ^bob, _track, "bob"}
+      refute_hears(alice, alice, "alice")
+      refute_hears(bob, bob, "bob")
     end
 
     test "reaches a player who joins late, who is heard in turn", %{game_id: game_id} do
@@ -40,7 +40,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
       assert_hears(bob, alice, "alice")
 
-      refute_received {:client_rtp, ^stranger, _track, _payload}
+      refute_hears(stranger, alice, "alice")
     end
   end
 
@@ -155,6 +155,17 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     {:ok, client} = VoiceChatClient.start_link(game_id)
     assert_receive {:client_state, ^client, :connected}, @connect_timeout
     client
+  end
+
+  # Keeps the speaker talking for a while, so that a packet wrongly on its way
+  # to the listener has time to arrive.
+  defp refute_hears(listener, speaker, payload) do
+    for _packet <- 1..5 do
+      VoiceChatClient.send_audio(speaker, payload)
+      Process.sleep(50)
+    end
+
+    refute_receive {:client_rtp, ^listener, _track, ^payload}, 200
   end
 
   defp flush_offers(client) do

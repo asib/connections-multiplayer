@@ -102,6 +102,18 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     refute_received {:host_received, {:voice_chat_peer_down, _ref, :process, _peer, _reason}}
   end
 
+  test "tells the browser when voice chat is full, and the player once it gives up", %{
+    view: view,
+    game_id: game_id
+  } do
+    peer = join(view, game_id, "s1")
+
+    Process.exit(peer, {:shutdown, :no_free_port})
+
+    assert_push_event(view, "voice-chat:ended", %{session: "s1", reason: "full"})
+    assert render_hook(view, "error", %{"reason" => "full"}) =~ "Voice chat is full right now."
+  end
+
   @tag :capture_log
   test "drops the peer after an answer it can't use", %{view: view, game_id: game_id} do
     peer = join(view, game_id, "s1")

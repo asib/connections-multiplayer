@@ -108,6 +108,23 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
       assert_receive {:voice_chat, ^peer, {:connection_state, :failed}}
       assert_receive {:DOWN, ^ref, :process, ^peer, {:shutdown, :connection_failed}}
     end
+
+    @tag :capture_log
+    test "happens when every port the peer may use is taken", %{game_id: game_id} do
+      {:ok, socket} = :gen_udp.open(0)
+      {:ok, port} = :inet.port(socket)
+
+      pc_opts = [
+        ice_servers: [],
+        ice_ip_filter: &VoiceChatClient.ipv4?/1,
+        ice_port_range: port..port
+      ]
+
+      {:ok, peer} = Peer.start(game_id, peer_connection: pc_opts)
+      ref = Process.monitor(peer)
+
+      assert_receive {:DOWN, ^ref, :process, ^peer, {:shutdown, :no_free_port}}
+    end
   end
 
   describe "signaling" do

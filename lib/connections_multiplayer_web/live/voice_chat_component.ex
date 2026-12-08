@@ -217,6 +217,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
     reason =
       case reason do
         {:shutdown, :connection_failed} -> "connection_failed"
+        {:shutdown, :no_free_port} -> "full"
         _other -> "error"
       end
 
@@ -258,5 +259,6 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
 
   defp error_message("microphone"), do: "Couldn't use your microphone."
   defp error_message("unsupported"), do: "Your browser doesn't support voice chat."
+  defp error_message("full"), do: "Voice chat is full right now."
   defp error_message(_reason), do: "Couldn't connect to voice chat."
 end

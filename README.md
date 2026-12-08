@@ -31,7 +31,7 @@ fly ips allocate-v4 -a connections-multiplayer
 fly ips allocate-v4 -a connections-multiplayer-staging
 ```
 
-UDP to that address only reaches the machine on ports that `fly.toml` declares as UDP services, and each player in voice chat takes one of them. Both `fly.toml` files list ports 50000 to 50019, so up to 20 players can be in voice chat at once. To allow more, list more ports in the `[[services]]` block (a `start_port`/`end_port` range carries no UDP) and widen `VOICE_CHAT_UDP_PORTS` in `[env]` to match.
+UDP to that address only reaches the machine on ports that `fly.toml` declares as UDP services, and each player in voice chat takes one of them. Both `fly.toml` files list ports 50000 to 50019, so up to 20 players, across every game on the machine, can be in voice chat at once. A player who joins while all 20 are taken keeps trying for about 15 seconds, then sees "Voice chat is full right now." To allow more, list more ports in the `[[services]]` block (a `start_port`/`end_port` range carries no UDP) and widen `VOICE_CHAT_UDP_PORTS` in `[env]` to match.
 
 UDP to the dedicated address can reach any of an app's machines, not necessarily the one running the player's game, so voice chat only works while each app runs a single machine. The SQLite volume already keeps each app to one.
 

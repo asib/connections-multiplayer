@@ -24,8 +24,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
     * `{:ice_candidate, candidate}`: an ICE candidate as JSON.
     * `{:connection_state, state}`: the peer connection's new state.
 
-  The peer stops when its owner exits, when the browser leaves, or when the
-  peer connection fails. The owner should monitor the peer to find out.
+  The peer stops when its owner exits, when the browser leaves, when the peer
+  connection fails, or with `{:shutdown, :no_free_port}` when every UDP port
+  it may use is taken. The owner should monitor the peer to find out.
   """
 
   use GenServer, restart: :temporary
@@ -112,6 +113,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       pc: nil,
       mic_transceiver_id: nil,
       mic_track_id: nil,
+      # Whether the peer connection has found an address and port to use.
+      candidate?: false,
       # Other peers in the game, by pid, each with the transceiver that
       # carries their audio to this player and the monitor that tells us they
       # left.
@@ -222,7 +225,21 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
 
   defp handle_peer_connection_message({:ice_candidate, candidate}, state) do
     notify(state, {:ice_candidate, ICECandidate.to_json(candidate)})
-    {:noreply, state}
+    {:noreply, %{state | candidate?: true}}
+  end
+
+  # When every port in `ice_port_range` is taken, the peer connection gathers
+  # no candidates. Without candidates it never even starts checking, so it
+  # would never fail either, and the player would wait for good. ExICE sends
+  # its candidates before it says gathering is complete.
+  defp handle_peer_connection_message({:ice_gathering_state_change, :complete}, state)
+       when not state.candidate? do
+    Logger.warning(
+      "Voice chat: no UDP port free for a player in game #{state.game_id}; " <>
+        "every port in ice_port_range may be in use"
+    )
+
+    {:stop, {:shutdown, :no_free_port}, state}
   end
 
   defp handle_peer_connection_message({:rtp, track_id, _rid, packet}, state) do

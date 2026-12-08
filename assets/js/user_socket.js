@@ -34,7 +34,7 @@ function connectAndJoinChannel() {
   // Now that you are connected, you can join channels with a topic.
   // Let's assume you have a channel with a topic named `room` and the
   // subtopic is its id - in this case 42:
-  let channel = socket.channel(`game:${gameId}:online_users`, { avatar, colour })
+  channel = socket.channel(`game:${gameId}:online_users`, { avatar, colour })
   channel.join()
     .receive("ok", resp => { console.log("Joined successfully", resp) })
     .receive("error", resp => { console.log("Unable to join", resp) })
@@ -47,7 +47,12 @@ function setupSocket() {
     return;
   }
 
-  if (channel !== undefined) channel.leave()
+  // The socket stays open for the whole page, so leave the old game's channel
+  // here, or the player would stay in its presence list.
+  if (channel !== undefined) {
+    channel.leave()
+    channel = undefined
+  }
 
   connectAndJoinChannel()
 }

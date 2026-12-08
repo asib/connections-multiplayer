@@ -4,7 +4,7 @@
 #
 
 app = 'connections-multiplayer-staging'
-primary_region = 'ord'
+primary_region = 'sjc'
 kill_signal = 'SIGTERM'
 
 [build]

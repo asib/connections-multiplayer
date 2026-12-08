@@ -89,9 +89,13 @@ export function createVoiceChatHook({ iceServers }) {
       this.closeConnection();
     },
 
-    // The game's LiveView starts afresh after reconnecting, so join it again.
+    // The game's LiveView starts afresh after reconnecting, so join it again,
+    // with the full set of reconnection attempts for the new peer.
     reconnected() {
-      if (this.wantsVoice) this.connect();
+      if (!this.wantsVoice) return;
+
+      this.reconnectAttempts = 0;
+      this.connect();
     },
 
     // Sends an event to this hook's component. LiveView rejects the push while

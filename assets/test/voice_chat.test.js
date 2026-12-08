@@ -381,6 +381,23 @@ test("starts the delays again once a reconnection works", async (t) => {
   assert.notEqual(lastPc(), pc);
 });
 
+test("starts the delays again after the LiveView reconnects", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await hook.join();
+  for (const delay of [500, 1000, 2000, 4000]) {
+    lastPc().changeState("failed");
+    t.mock.timers.tick(delay);
+  }
+
+  hook.disconnected();
+  hook.reconnected();
+  const pc = lastPc();
+  pc.changeState("failed");
+  t.mock.timers.tick(500);
+
+  assert.notEqual(lastPc(), pc);
+});
+
 test("reconnects when the server ends the session or an offer can't be applied", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   await hook.join();

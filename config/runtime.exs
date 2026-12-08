@@ -26,15 +26,23 @@ if config_env() == :prod and System.get_env("FLY_APP_NAME") do
   # at the address fly-global-services resolves to. So voice chat must only
   # offer that address, and only those ports, which VOICE_CHAT_UDP_PORTS in
   # fly.toml names as "first-last". Each player in voice chat takes one port.
-  [first_port, last_port] =
-    "VOICE_CHAT_UDP_PORTS"
-    |> System.fetch_env!()
-    |> String.split("-")
-    |> Enum.map(&String.to_integer/1)
+  udp_ports = System.fetch_env!("VOICE_CHAT_UDP_PORTS")
+
+  ice_port_range =
+    case Regex.run(~r/\A(\d+)-(\d+)\z/, udp_ports, capture: :all_but_first) do
+      [first, last] ->
+        String.to_integer(first)..String.to_integer(last)
+
+      nil ->
+        raise """
+        VOICE_CHAT_UDP_PORTS should name the voice chat's UDP ports as \
+        "first-last", such as "50000-50019", but it is #{inspect(udp_ports)}\
+        """
+    end
 
   config :connections_multiplayer, :voice_chat,
     ice_ip_filter: &ExWebRTC.ICE.FlyIpFilter.ip_filter/1,
-    ice_port_range: first_port..last_port
+    ice_port_range: ice_port_range
 end
 
 if config_env() == :prod do

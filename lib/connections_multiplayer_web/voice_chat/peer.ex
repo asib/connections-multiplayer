@@ -231,12 +231,15 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   # When every port in `ice_port_range` is taken, the peer connection gathers
   # no candidates. Without candidates it never even starts checking, so it
   # would never fail either, and the player would wait for good. ExICE sends
-  # its candidates before it says gathering is complete.
+  # its candidates before it says gathering is complete. A full range is the
+  # likely cause, so the player is told voice chat is full, but ExICE also
+  # gathers nothing when no address passes `ice_ip_filter`.
   defp handle_peer_connection_message({:ice_gathering_state_change, :complete}, state)
        when not state.candidate? do
     Logger.warning(
-      "Voice chat: no UDP port free for a player in game #{state.game_id}; " <>
-        "every port in ice_port_range may be in use"
+      "Voice chat: found no UDP port and address for a player in game #{state.game_id}. " <>
+        "Either every port in ice_port_range is in use, " <>
+        "or no network address passes ice_ip_filter."
     )
 
     {:stop, {:shutdown, :no_free_port}, state}

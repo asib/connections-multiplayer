@@ -116,8 +116,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       pc: pc,
       mic_transceiver_id: mic.id,
       mic_track_id: mic.receiver.track.id,
-      # Other peers in the game, by pid, each with the sender that carries
-      # their audio to this player and the monitor that tells us they left.
+      # Other peers in the game, by pid, each with the transceiver that
+      # carries their audio to this player and the monitor that tells us they
+      # left.
       others: %{}
     }
 
@@ -247,7 +248,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
 
     other_state = %{
       track_id: track.id,
-      sender_id: transceiver.sender.id,
+      transceiver_id: transceiver.id,
       monitor: Process.monitor(other)
     }
 
@@ -259,9 +260,12 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       {nil, _others} ->
         state
 
-      {%{sender_id: sender_id, monitor: monitor}, others} ->
+      {%{transceiver_id: transceiver_id, monitor: monitor}, others} ->
         Process.demonitor(monitor, [:flush])
-        :ok = PeerConnection.remove_track(state.pc, sender_id)
+        # Stopping the transceiver, rather than only removing its track, frees
+        # its m-line for the next player to join, so players who come and go
+        # don't make every offer grow.
+        :ok = PeerConnection.stop_transceiver(state.pc, transceiver_id)
         %{state | others: others}
     end
   end

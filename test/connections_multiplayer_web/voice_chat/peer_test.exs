@@ -55,7 +55,23 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
       assert_receive {:peer_down, ^bob, {:shutdown, :left}}
       assert_receive {:client_offer, ^alice, sdp}, @connect_timeout
-      assert sdp =~ "a=inactive"
+      # A port of 0 rejects the m-line, which ends the browser's track.
+      assert sdp =~ "m=audio 0 "
+    end
+
+    test "reuses the m-line of a player who left for the next to join", %{game_id: game_id} do
+      alice = connect(game_id)
+      bob = connect(game_id)
+      assert_hears(alice, bob, "bob")
+      flush_offers(alice)
+
+      bob |> VoiceChatClient.peer() |> Peer.leave()
+      assert_receive {:client_offer, ^alice, _sdp}, @connect_timeout
+      carol = connect(game_id)
+
+      assert_receive {:client_offer, ^alice, sdp}, @connect_timeout
+      assert length(String.split(sdp, "m=audio")) - 1 == 2
+      assert_hears(alice, carol, "carol")
     end
 
     test "does nothing when the peer has already stopped", %{game_id: game_id} do

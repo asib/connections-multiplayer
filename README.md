@@ -22,13 +22,16 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
 
 **Join voice chat** on a game's page talks to everyone else in that game who has joined.
 
-The server forwards the audio: each player's browser has a single WebRTC connection to the server, which receives the player's microphone and sends them everyone else's audio. Browsers only ever reach the server, so they need no TURN server to get through their NATs. `ConnectionsMultiplayerWeb.VoiceChat.Peer` describes how it works.
+The server forwards the audio: each player's browser has a single WebRTC connection to the server, which receives the player's microphone and sends them everyone else's audio. Browsers only ever reach the server, so on networks that allow outgoing UDP they need no TURN server to get through their NATs. The server only takes WebRTC traffic over UDP, so players on networks that block UDP can't join voice chat. `ConnectionsMultiplayerWeb.VoiceChat.Peer` describes how it works.
 
-On Fly.io, the WebRTC traffic is UDP, which needs a dedicated IPv4 address, because shared IPv4 addresses only carry HTTP and HTTPS. Each app needs one:
+On Fly.io, the WebRTC traffic is UDP, which needs a dedicated IPv4 address, because shared IPv4 addresses only carry HTTP and HTTPS. Each app needs its own:
 
 ```bash
 fly ips allocate-v4 -a connections-multiplayer
+fly ips allocate-v4 -a connections-multiplayer-staging
 ```
+
+UDP to that address can reach any of an app's machines, not necessarily the one running the player's game, so voice chat only works while each app runs a single machine. The SQLite volume already keeps each app to one.
 
 Browsers only allow the microphone on `localhost` or over HTTPS, so to try voice chat from a phone in development, use `https://<your computer's LAN address>:4001` (see below).
 

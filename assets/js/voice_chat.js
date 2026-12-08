@@ -34,7 +34,7 @@ export function createVoiceChatHook({ iceServers }) {
       this.audio = this.el.querySelector("#voice-chat-audio");
 
       // The LiveView re-renders the buttons, so listen on the hook's element.
-      this.el.addEventListener("click", (event) => {
+      this.onClick = (event) => {
         const button = event.target.closest("[data-voice-chat-action]");
         if (button === null) return;
 
@@ -49,7 +49,8 @@ export function createVoiceChatHook({ iceServers }) {
             this.toggleMute();
             break;
         }
-      });
+      };
+      this.el.addEventListener("click", this.onClick);
 
       this.handleEvent("voice-chat:offer", ({ session, offer }) => {
         if (session === this.session) this.signal((pc) => this.answer(pc, offer));
@@ -74,6 +75,9 @@ export function createVoiceChatHook({ iceServers }) {
     // the player's peer along with the game's LiveView, so there's nothing to
     // tell it.
     destroyed() {
+      // LiveView can mount a new hook on the same element, which mustn't
+      // share its clicks with this one.
+      this.el.removeEventListener("click", this.onClick);
       this.leave({ notifyServer: false });
     },
 

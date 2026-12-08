@@ -16,6 +16,10 @@ class FakeEventTarget {
     (this.listeners[type] ??= []).push(listener);
   }
 
+  removeEventListener(type, listener) {
+    this.listeners[type] = (this.listeners[type] ?? []).filter((l) => l !== listener);
+  }
+
   dispatch(type, event = {}) {
     (this.listeners[type] ?? []).forEach((listener) => listener(event));
   }
@@ -452,4 +456,13 @@ test("lets go of the microphone when the page goes, without telling the server",
   assert.equal(microphone.stopped, true);
   assert.equal(lastPc().closed, true);
   assert.deepEqual(pushedEvents("leave"), []);
+});
+
+test("stops answering clicks once destroyed", async () => {
+  hook.destroyed();
+
+  hook.el.dispatch("click", { target: button("join") });
+  await settle();
+
+  assert.equal(FakePeerConnection.instances.length, 0);
 });

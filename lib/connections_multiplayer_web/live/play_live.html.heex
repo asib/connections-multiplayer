@@ -70,5 +70,8 @@
 </div>
 
 <div class="mt-4 sm:mx-8">
-    <VoiceChat.live_render socket={@socket} publisher={@publisher} room_id={@game_id} />
+    {live_render(@socket, ConnectionsMultiplayerWeb.VoiceChatLive,
+        id: "voice-chat-live",
+        session: %{"game_id" => @game_id}
+    )}
 </div>

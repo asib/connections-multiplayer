@@ -1,0 +1,170 @@
+defmodule ConnectionsMultiplayerWeb.VoiceChatLiveTest do
+  use ConnectionsMultiplayerWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+
+  alias ConnectionsMultiplayerWeb.{VoiceChat, VoiceChatClient, VoiceChatLive}
+  alias ExWebRTC.{ICECandidate, MediaStreamTrack, PeerConnection, SessionDescription}
+
+  @connect_timeout 10_000
+
+  setup %{conn: conn} do
+    game_id = "game-#{System.unique_integer([:positive])}"
+    {:ok, view, html} = live_isolated(conn, VoiceChatLive, session: %{"game_id" => game_id})
+    %{view: view, html: html, game_id: game_id}
+  end
+
+  test "starts with a button to join", %{html: html} do
+    assert html =~ ~s(data-voice-chat-action="join")
+    refute html =~ ~s(data-voice-chat-action="mute")
+  end
+
+  test "joining starts a peer and relays its offer, tagged with the session", %{
+    view: view,
+    game_id: game_id
+  } do
+    html = render_hook(view, "join", %{"session" => "s1"})
+
+    assert_push_event(view, "voice-chat:offer", %{
+      session: "s1",
+      offer: %{"type" => "offer", "mic_mid" => "0"}
+    })
+
+    assert [_peer] = VoiceChat.peers(game_id)
+    assert html =~ "Connecting…"
+    assert html =~ ~s(data-voice-chat-action="leave")
+    assert html =~ ~s(data-voice-chat-action="mute")
+  end
+
+  test "connects the browser to its peer", %{view: view} do
+    render_hook(view, "join", %{"session" => "s1"})
+    assert_push_event(view, "voice-chat:offer", %{session: "s1", offer: offer})
+
+    {:ok, pc} =
+      PeerConnection.start_link(ice_servers: [], ice_ip_filter: &VoiceChatClient.ipv4?/1)
+
+    answer = answer_offer(pc, offer)
+    render_hook(view, "answer", %{"session" => "s1", "answer" => answer})
+
+    relay_ice_until_connected(view, pc)
+
+    assert eventually(fn -> not (render(view) =~ "Connecting…") end)
+  end
+
+  test "leaving stops the peer", %{view: view, game_id: game_id} do
+    render_hook(view, "join", %{"session" => "s1"})
+    [peer] = VoiceChat.peers(game_id)
+    ref = Process.monitor(peer)
+
+    html = render_hook(view, "leave", %{})
+
+    assert_receive {:DOWN, ^ref, :process, ^peer, {:shutdown, :left}}
+    assert html =~ ~s(data-voice-chat-action="join")
+  end
+
+  test "joining again replaces the peer and drops the old session's events", %{
+    view: view,
+    game_id: game_id
+  } do
+    render_hook(view, "join", %{"session" => "s1"})
+    [old_peer] = VoiceChat.peers(game_id)
+    old_ref = Process.monitor(old_peer)
+
+    render_hook(view, "join", %{"session" => "s2"})
+    assert_receive {:DOWN, ^old_ref, :process, ^old_peer, {:shutdown, :left}}
+    [new_peer] = VoiceChat.peers(game_id)
+
+    render_hook(view, "answer", %{"session" => "s1", "answer" => %{"type" => "answer"}})
+
+    refute_push_event(view, "voice-chat:ended", %{session: "s2"})
+    assert VoiceChat.peers(game_id) == [new_peer]
+  end
+
+  test "tells the browser when the connection fails", %{view: view, game_id: game_id} do
+    render_hook(view, "join", %{"session" => "s1"})
+    [peer] = VoiceChat.peers(game_id)
+
+    Process.exit(peer, {:shutdown, :connection_failed})
+
+    assert_push_event(view, "voice-chat:ended", %{session: "s1", reason: "connection_failed"})
+  end
+
+  @tag :capture_log
+  test "drops the peer after an answer it can't use", %{view: view, game_id: game_id} do
+    render_hook(view, "join", %{"session" => "s1"})
+    [peer] = VoiceChat.peers(game_id)
+    ref = Process.monitor(peer)
+
+    render_hook(view, "answer", %{"session" => "s1", "answer" => %{"type" => "answer"}})
+
+    assert_push_event(view, "voice-chat:ended", %{session: "s1", reason: "error"})
+    assert_receive {:DOWN, ^ref, :process, ^peer, _reason}
+  end
+
+  test "shows the microphone as muted", %{view: view} do
+    render_hook(view, "join", %{"session" => "s1"})
+
+    html = render_hook(view, "mute", %{"muted" => true})
+
+    assert html =~ ~s(aria-pressed="true")
+    assert html =~ "Unmute"
+  end
+
+  test "says why voice chat couldn't start", %{view: view} do
+    assert render_hook(view, "error", %{"reason" => "microphone"}) =~
+             "Couldn&#39;t use your microphone."
+  end
+
+  defp answer_offer(pc, offer) do
+    {mic_mid, offer} = Map.pop!(offer, "mic_mid")
+    :ok = PeerConnection.set_remote_description(pc, SessionDescription.from_json(offer))
+
+    mic = MediaStreamTrack.new(:audio, [MediaStreamTrack.generate_stream_id()])
+    transceiver = pc |> PeerConnection.get_transceivers() |> Enum.find(&(&1.mid == mic_mid))
+    :ok = PeerConnection.set_transceiver_direction(pc, transceiver.id, :sendonly)
+    :ok = PeerConnection.replace_track(pc, transceiver.sender.id, mic)
+
+    {:ok, answer} = PeerConnection.create_answer(pc)
+    :ok = PeerConnection.set_local_description(pc, answer)
+    SessionDescription.to_json(answer)
+  end
+
+  # Passes ICE candidates both ways, as the browser would, until the
+  # browser's peer connection connects.
+  defp relay_ice_until_connected(view, pc) do
+    %{proxy: {ref, _topic, _pid}} = view
+
+    receive do
+      {:ex_webrtc, ^pc, {:ice_candidate, candidate}} ->
+        render_hook(view, "ice", %{
+          "session" => "s1",
+          "candidate" => ICECandidate.to_json(candidate)
+        })
+
+        relay_ice_until_connected(view, pc)
+
+      {^ref, {:push_event, "voice-chat:ice", %{session: "s1", candidate: candidate}}} ->
+        :ok = PeerConnection.add_ice_candidate(pc, ICECandidate.from_json(candidate))
+        relay_ice_until_connected(view, pc)
+
+      {:ex_webrtc, ^pc, {:connection_state_change, :connected}} ->
+        :ok
+    after
+      @connect_timeout -> flunk("the browser's peer connection never connected")
+    end
+  end
+
+  defp eventually(fun, attempts_left \\ 100) do
+    cond do
+      fun.() ->
+        true
+
+      attempts_left == 0 ->
+        false
+
+      true ->
+        Process.sleep(50)
+        eventually(fun, attempts_left - 1)
+    end
+  end
+end

@@ -26,3 +26,9 @@ config :phoenix, :plug_init_mode, :runtime
 # Enable helpful, but potentially expensive runtime checks
 config :phoenix_live_view,
   enable_expensive_runtime_checks: true
+
+# Voice chat tests connect real peer connections to each other on this
+# machine, so they need no STUN server, and stick to IPv4 host addresses.
+config :connections_multiplayer, :voice_chat,
+  ice_servers: [],
+  ice_ip_filter: &ConnectionsMultiplayerWeb.VoiceChatClient.ipv4?/1

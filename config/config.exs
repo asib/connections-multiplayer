@@ -11,6 +11,12 @@ config :connections_multiplayer,
   ecto_repos: [ConnectionsMultiplayer.Repo],
   generators: [timestamp_type: :utc_datetime]
 
+# Voice chat. Each player's ExWebRTC.PeerConnection takes these options (see
+# ConnectionsMultiplayerWeb.VoiceChat.peer_connection_options/0). The STUN
+# server tells the server its public address, which it then offers browsers.
+config :connections_multiplayer, :voice_chat,
+  ice_servers: [%{urls: "stun:stun.l.google.com:19302"}]
+
 # Configures the endpoint
 config :connections_multiplayer, ConnectionsMultiplayerWeb.Endpoint,
   url: [host: "localhost"],

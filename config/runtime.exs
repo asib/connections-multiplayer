@@ -21,7 +21,11 @@ if System.get_env("PHX_SERVER") do
 end
 
 if System.get_env("FLY_APP_NAME") do
-  config :connections_multiplayer, ice_ip_filter: &ExWebRTC.ICE.FlyIpFilter.ip_filter/1
+  # On Fly.io, UDP only reaches a machine on the address that
+  # fly-global-services resolves to, so voice chat must only offer that one.
+  # The app also needs a dedicated IPv4 address: see the README.
+  config :connections_multiplayer, :voice_chat,
+    ice_ip_filter: &ExWebRTC.ICE.FlyIpFilter.ip_filter/1
 end
 
 if config_env() == :prod do

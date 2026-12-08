@@ -129,6 +129,14 @@ export function createVoiceChatHook({ iceServers }) {
         return;
       }
 
+      // A microphone that's unplugged, or that the system takes away, ends its
+      // track for good, so the player can only carry on by joining again.
+      microphone.getAudioTracks()[0]?.addEventListener("ended", () => {
+        if (this.microphone !== microphone) return;
+        this.leave();
+        this.push("error", { reason: "microphone" });
+      });
+
       this.microphone = microphone;
       this.reconnectAttempts = 0;
       this.connect();

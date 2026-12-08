@@ -432,6 +432,17 @@ test("says so when the microphone isn't available, and can try again", async () 
   assert.equal(FakePeerConnection.instances.length, 1);
 });
 
+test("leaves, and says so, when the microphone stops working", async () => {
+  await hook.join();
+  const pc = lastPc();
+
+  microphone.dispatch("ended");
+
+  assert.equal(pc.closed, true);
+  assert.deepEqual(pushedEvents("leave"), [{}]);
+  assert.deepEqual(pushedEvents("error"), [{ reason: "microphone" }]);
+});
+
 test("says so when the browser can't do WebRTC", async () => {
   delete globalThis.RTCPeerConnection;
   await hook.join();

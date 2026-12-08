@@ -234,8 +234,12 @@ export function createVoiceChatHook({ iceServers }) {
       this.signaling = this.signaling
         .then(() => (pc === this.pc ? step(pc) : undefined))
         .catch((error) => {
+          // A step still running when the hook closed its connection fails,
+          // as expected, on the closed connection.
+          if (pc !== this.pc) return;
+
           console.error("Voice chat: signaling failed", error);
-          if (pc === this.pc) this.reconnect("signaling_failed");
+          this.reconnect("signaling_failed");
         });
     },
 

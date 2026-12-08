@@ -103,27 +103,35 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
 
   @impl true
   def init(opts) do
-    game_id = Keyword.fetch!(opts, :game_id)
     owner = Keyword.fetch!(opts, :owner)
     Process.monitor(owner)
 
-    {:ok, pc} = PeerConnection.start_link(Keyword.fetch!(opts, :peer_connection))
-    {:ok, mic} = PeerConnection.add_transceiver(pc, :audio, direction: :recvonly)
-
     state = %{
-      game_id: game_id,
+      game_id: Keyword.fetch!(opts, :game_id),
       owner: owner,
-      pc: pc,
-      mic_transceiver_id: mic.id,
-      mic_track_id: mic.receiver.track.id,
+      pc: nil,
+      mic_transceiver_id: nil,
+      mic_track_id: nil,
       # Other peers in the game, by pid, each with the transceiver that
       # carries their audio to this player and the monitor that tells us they
       # left.
       others: %{}
     }
 
-    others = VoiceChat.join(game_id)
-    {:ok, Enum.reduce(others, state, &add_other(&2, &1))}
+    # A new peer connection generates its DTLS key and certificate, which
+    # takes about 100ms. Doing that here would hold up the supervisor, and
+    # with it every other player joining voice chat.
+    {:ok, state, {:continue, {:start_peer_connection, Keyword.fetch!(opts, :peer_connection)}}}
+  end
+
+  @impl true
+  def handle_continue({:start_peer_connection, pc_opts}, state) do
+    {:ok, pc} = PeerConnection.start_link(pc_opts)
+    {:ok, mic} = PeerConnection.add_transceiver(pc, :audio, direction: :recvonly)
+    state = %{state | pc: pc, mic_transceiver_id: mic.id, mic_track_id: mic.receiver.track.id}
+
+    others = VoiceChat.join(state.game_id)
+    {:noreply, Enum.reduce(others, state, &add_other(&2, &1))}
   end
 
   @impl true
@@ -187,6 +195,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   end
 
   @impl true
+  def terminate(_reason, %{pc: nil}), do: :ok
+
   def terminate(_reason, state) do
     # The peer connection is linked to this process, but a `:normal` exit
     # wouldn't stop it, so stop it here.

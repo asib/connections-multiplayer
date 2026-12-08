@@ -65,8 +65,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
   end
 
   test "leaving stops the peer", %{view: view, game_id: game_id} do
-    render_hook(view, "join", %{"session" => "s1"})
-    [peer] = VoiceChat.peers(game_id)
+    peer = join(view, game_id, "s1")
     ref = Process.monitor(peer)
 
     html = render_hook(view, "leave", %{})
@@ -79,13 +78,11 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     view: view,
     game_id: game_id
   } do
-    render_hook(view, "join", %{"session" => "s1"})
-    [old_peer] = VoiceChat.peers(game_id)
+    old_peer = join(view, game_id, "s1")
     old_ref = Process.monitor(old_peer)
 
-    render_hook(view, "join", %{"session" => "s2"})
+    new_peer = join(view, game_id, "s2")
     assert_receive {:DOWN, ^old_ref, :process, ^old_peer, {:shutdown, :left}}
-    [new_peer] = VoiceChat.peers(game_id)
 
     render_hook(view, "answer", %{"session" => "s1", "answer" => %{"type" => "answer"}})
 
@@ -94,8 +91,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
   end
 
   test "tells the browser when the connection fails", %{view: view, game_id: game_id} do
-    render_hook(view, "join", %{"session" => "s1"})
-    [peer] = VoiceChat.peers(game_id)
+    peer = join(view, game_id, "s1")
 
     Process.exit(peer, {:shutdown, :connection_failed})
 
@@ -104,8 +100,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
 
   @tag :capture_log
   test "drops the peer after an answer it can't use", %{view: view, game_id: game_id} do
-    render_hook(view, "join", %{"session" => "s1"})
-    [peer] = VoiceChat.peers(game_id)
+    peer = join(view, game_id, "s1")
     ref = Process.monitor(peer)
 
     render_hook(view, "answer", %{"session" => "s1", "answer" => %{"type" => "answer"}})
@@ -132,6 +127,15 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
   test "says why voice chat couldn't start", %{view: view} do
     assert render_hook(view, "error", %{"reason" => "microphone"}) =~
              "Couldn&#39;t use your microphone."
+  end
+
+  # The peer joins its game once it has set up its peer connection, and only
+  # then makes its first offer, so wait for that offer before looking it up.
+  defp join(view, game_id, session) do
+    render_hook(view, "join", %{"session" => session})
+    assert_push_event(view, "voice-chat:offer", %{session: ^session})
+    [peer] = VoiceChat.peers(game_id)
+    peer
   end
 
   defp answer_offer(pc, offer) do

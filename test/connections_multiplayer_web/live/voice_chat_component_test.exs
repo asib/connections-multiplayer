@@ -123,6 +123,12 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     assert html =~ "Unmute"
   end
 
+  test "shows the microphone as muted when the browser rejoins muted", %{view: view} do
+    html = render_hook(view, "join", %{"session" => "s1", "muted" => true})
+
+    assert html =~ ~s(aria-pressed="true")
+  end
+
   test "says why voice chat couldn't start", %{view: view} do
     assert render_hook(view, "error", %{"reason" => "microphone"}) =~
              "Couldn&#39;t use your microphone."

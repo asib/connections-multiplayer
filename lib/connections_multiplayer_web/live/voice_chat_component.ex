@@ -156,16 +156,16 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
   end
 
   @impl true
-  def handle_event("join", %{"session" => session}, socket) when is_binary(session) do
-    socket = stop_peer(socket)
+  def handle_event("join", %{"session" => session} = params, socket) when is_binary(session) do
+    # The browser keeps its microphone, muted or not, when it reconnects, and
+    # says which, because the LiveView may have restarted in the meantime.
+    socket = socket |> stop_peer() |> assign(:muted?, params["muted"] == true)
 
     case Peer.start(socket.assigns.game_id) do
       {:ok, peer} ->
         # The tag tells this monitor's message apart from the LiveView's own.
         :erlang.monitor(:process, peer, tag: :voice_chat_peer_down)
 
-        # The browser keeps its microphone, muted or not, when it reconnects,
-        # so leave `muted?` as it is.
         {:noreply, assign(socket, peer: peer, session: session, status: :connecting, error: nil)}
 
       {:error, reason} ->

@@ -435,8 +435,9 @@ test("says so when the browser can't do WebRTC", async () => {
   assert.deepEqual(pushedEvents("error"), [{ reason: "unsupported" }]);
 });
 
-test("joins again after the LiveView reconnects", async () => {
+test("joins again after the LiveView reconnects, still muted", async () => {
   await hook.join();
+  hook.toggleMute();
   const pc = lastPc();
   const firstSession = session();
 
@@ -446,6 +447,7 @@ test("joins again after the LiveView reconnects", async () => {
   hook.reconnected();
   assert.notEqual(lastPc(), pc);
   assert.notEqual(session(), firstSession);
+  assert.deepEqual(pushedEvents("join").map(({ muted }) => muted), [false, true]);
 });
 
 test("lets go of the microphone when the page goes, without telling the server", async () => {

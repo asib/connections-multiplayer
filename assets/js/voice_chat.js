@@ -165,7 +165,8 @@ export function createVoiceChatHook({ iceServers }) {
         }
       };
 
-      this.pushEventTo(this.el, "join", { session });
+      const muted = this.microphone?.getAudioTracks()[0]?.enabled === false;
+      this.pushEventTo(this.el, "join", { session, muted });
     },
 
     // Drops the current connection and, after a delay, connects again with a

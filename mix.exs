@@ -57,7 +57,7 @@ defmodule ConnectionsMultiplayer.MixProject do
       {:bandit, "~> 1.5"},
       {:req, "~> 0.5.0"},
       {:mnemonic_slugs, "~> 0.0.3"},
-      {:ex_webrtc, "~> 0.7.0"}
+      {:ex_webrtc, "~> 0.18.0"}
     ]
   end
 

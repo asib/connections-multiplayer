@@ -1,6 +1,9 @@
 {
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/"
   },
   "dependencies": {
     "@popperjs/core": "^2.11.8",

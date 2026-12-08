@@ -20,6 +20,33 @@ if System.get_env("PHX_SERVER") do
   config :connections_multiplayer, ConnectionsMultiplayerWeb.Endpoint, server: true
 end
 
+if config_env() == :prod and System.get_env("FLY_APP_NAME") do
+  # On Fly.io, UDP only reaches a machine through the app's dedicated IPv4
+  # address (see the README), on the ports fly.toml declares as UDP services,
+  # at the address fly-global-services resolves to. So voice chat must only
+  # offer that address, and only those ports, which VOICE_CHAT_UDP_PORTS in
+  # fly.toml names as "first-last". Each player in voice chat takes one port.
+  udp_ports = System.fetch_env!("VOICE_CHAT_UDP_PORTS")
+
+  ice_port_range =
+    with [first, last] <- Regex.run(~r/\A(\d+)-(\d+)\z/, udp_ports, capture: :all_but_first),
+         {first, last} = {String.to_integer(first), String.to_integer(last)},
+         true <- 1024 <= first and first <= last and last <= 65535 do
+      first..last
+    else
+      _invalid ->
+        raise """
+        VOICE_CHAT_UDP_PORTS should name the voice chat's UDP ports as \
+        "first-last", between 1024 and 65535, such as "50000-50019", \
+        but it is #{inspect(udp_ports)}\
+        """
+    end
+
+  config :connections_multiplayer, :voice_chat,
+    ice_ip_filter: &ExWebRTC.ICE.FlyIpFilter.ip_filter/1,
+    ice_port_range: ice_port_range
+end
+
 if config_env() == :prod do
   database_path =
     System.get_env("DATABASE_PATH") ||

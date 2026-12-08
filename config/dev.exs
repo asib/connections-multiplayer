@@ -69,8 +69,10 @@ config :connections_multiplayer, ConnectionsMultiplayerWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :connections_multiplayer, dev_routes: true
 
-# Do not include metadata nor timestamps in development logs
-config :logger, :console, format: "[$level] $message\n"
+# Do not include metadata nor timestamps in development logs. ex_ice and
+# ex_webrtc log every step of a voice chat connection at the debug level, so
+# only log info and above. Lower the level to see Ecto's queries.
+config :logger, :console, format: "[$level] $message\n", level: :info
 
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.

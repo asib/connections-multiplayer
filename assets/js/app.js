@@ -24,6 +24,7 @@ import topbar from "../vendor/topbar"
 import { createPopper } from '@popperjs/core';
 import gsap from "gsap";
 import textFit from "textfit";
+import { createVoiceChatHook } from "./voice_chat.js";
 
 const confetti = require('canvas-confetti');
 
@@ -330,10 +331,11 @@ Hooks.PhraseTrigger = {
     let phrase = "";
     window.addEventListener("keypress", (e) => {
       phrase += e.key;
+
       if (phrase.length > word.length) {
         phrase = phrase.substring(1, word.length + 1);
       }
-      console.log(phrase)
+
       if (phrase === word) {
         this.pushEvent("archive", {});
       }
@@ -369,6 +371,11 @@ Hooks.CloseHelpButton = {
   }
 }
 
+// The STUN server tells the browser its public address, which it then offers
+// the server.
+Hooks.VoiceChat = createVoiceChatHook({
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+});
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 let liveSocket = new LiveSocket("/live", Socket, {

@@ -18,6 +18,25 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
 - No shuffle: I never found shuffling useful for this sort of puzzle, so I didn't bother to implement it.
 - Hints: On really hard days were I was having no luck, I often wanted a bit of a hint to get me going, rather than literally just brute forcing until I got an "almost there" prompt.
 
+## Voice chat
+
+**Join voice chat** on a game's page talks to everyone else in that game who has joined.
+
+The server forwards the audio: each player's browser has a single WebRTC connection to the server, which receives the player's microphone and sends them everyone else's audio. Browsers only ever reach the server, so on networks that allow outgoing UDP they need no TURN server to get through their NATs. The server only takes WebRTC traffic over UDP, so players on networks that block UDP can't join voice chat. `ConnectionsMultiplayerWeb.VoiceChat.Peer` describes how it works.
+
+On Fly.io, the WebRTC traffic is UDP, which needs a dedicated IPv4 address, because shared IPv4 addresses only carry HTTP and HTTPS. Each app needs its own:
+
+```bash
+fly ips allocate-v4 -a connections-multiplayer
+fly ips allocate-v4 -a connections-multiplayer-staging
+```
+
+UDP to that address only reaches the machine on ports that `fly.toml` declares as UDP services, and each player in voice chat takes one of them. Both `fly.toml` files list ports 50000 to 50019, so up to 20 players, across every game on the machine, can be in voice chat at once. A player who joins while all 20 are taken keeps trying for about 15 seconds, then sees "Voice chat is full right now." To allow more, list more ports in the `[[services]]` block (a `start_port`/`end_port` range carries no UDP) and widen `VOICE_CHAT_UDP_PORTS` in `[env]` to match.
+
+UDP to the dedicated address can reach any of an app's machines, not necessarily the one running the player's game, so voice chat only works while each app runs a single machine. The SQLite volume already keeps each app to one.
+
+Browsers only allow the microphone on `localhost` or over HTTPS, so to try voice chat from a phone in development, use `https://<your computer's LAN address>:4001` (see below).
+
 ## Starting the server
 
   * Run `mix setup` to install and setup dependencies
@@ -25,3 +44,7 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
   * Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
 
 Now you can visit [`localhost:4000`](http://localhost:4000) or [`https://localhost:4001`](https://localhost:4001) from your browser.
+## Running the tests
+
+  * Run `mix test` for the server's tests
+  * Run `npm test --prefix assets` for the voice chat hook's tests, which need Node.js 22.12 or later

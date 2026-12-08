@@ -42,3 +42,7 @@ Browsers only allow the microphone on `localhost` or over HTTPS, so to try voice
   * Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
 
 Now you can visit [`localhost:4000`](http://localhost:4000) or [`https://localhost:4001`](https://localhost:4001) from your browser.
+## Running the tests
+
+  * Run `mix test` for the server's tests
+  * Run `npm test --prefix assets` for the voice chat hook's tests, which need Node.js 22.12 or later

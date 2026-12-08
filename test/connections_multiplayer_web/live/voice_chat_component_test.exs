@@ -96,6 +96,10 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     Process.exit(peer, {:shutdown, :connection_failed})
 
     assert_push_event(view, "voice-chat:ended", %{session: "s1", reason: "connection_failed"})
+
+    # The game's LiveView has no clause for the peer's monitor message, so it
+    # must not get one. It would have passed the message on before the push.
+    refute_received {:host_received, {:voice_chat_peer_down, _ref, :process, _peer, _reason}}
   end
 
   @tag :capture_log

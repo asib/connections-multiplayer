@@ -3,6 +3,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
   alias ConnectionsMultiplayerWeb.VoiceChat.Peer
   alias ConnectionsMultiplayerWeb.VoiceChatClient
+  alias ExWebRTC.{PeerConnection, SessionDescription}
 
   @connect_timeout 10_000
 
@@ -144,10 +145,39 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
         "sdpMLineIndex" => 0
       })
 
-      # End of candidates.
-      Peer.add_ice_candidate(peer, %{"candidate" => "", "sdpMid" => "0", "sdpMLineIndex" => 0})
-
       assert %{} = :sys.get_state(peer)
+    end
+
+    # ExICE fails a connection once the other side has ended its candidates and
+    # every pair has failed. If the peer passed the browser's end of candidates
+    # on, the connection would fail as soon as the check to the unreachable
+    # candidate timed out, after 2 seconds, instead of after ExICE's own 10.
+    test "keeps waiting for the browser's checks after the browser ends its candidates", %{
+      game_id: game_id
+    } do
+      {:ok, peer} = Peer.start(game_id)
+      assert_receive {:voice_chat, ^peer, {:offer, offer}}
+
+      {:ok, browser} =
+        PeerConnection.start_link(ice_servers: [], ice_ip_filter: &VoiceChatClient.ipv4?/1)
+
+      offer = offer |> Map.delete("mic_mid") |> SessionDescription.from_json()
+      :ok = PeerConnection.set_remote_description(browser, offer)
+      {:ok, answer} = PeerConnection.create_answer(browser)
+      :ok = PeerConnection.set_local_description(browser, answer)
+      :ok = Peer.apply_answer(peer, SessionDescription.to_json(answer))
+
+      # A candidate the server can't reach, as phones on mobile networks
+      # usually offer, then the end of candidates.
+      for candidate <- ["candidate:1 1 UDP 2122260223 192.0.2.1 9 typ host", ""] do
+        Peer.add_ice_candidate(peer, %{
+          "candidate" => candidate,
+          "sdpMid" => "0",
+          "sdpMLineIndex" => 0
+        })
+      end
+
+      refute_receive {:voice_chat, ^peer, {:connection_state, :failed}}, 2_500
     end
   end
 

@@ -18,6 +18,20 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
 - No shuffle: I never found shuffling useful for this sort of puzzle, so I didn't bother to implement it.
 - Hints: On really hard days were I was having no luck, I often wanted a bit of a hint to get me going, rather than literally just brute forcing until I got an "almost there" prompt.
 
+## Voice chat
+
+**Join voice chat** on a game's page talks to everyone else in that game who has joined.
+
+The server forwards the audio: each player's browser has a single WebRTC connection to the server, which receives the player's microphone and sends them everyone else's audio. Browsers only ever reach the server, so they need no TURN server to get through their NATs. `ConnectionsMultiplayerWeb.VoiceChat.Peer` describes how it works.
+
+On Fly.io, the WebRTC traffic is UDP, which needs a dedicated IPv4 address, because shared IPv4 addresses only carry HTTP and HTTPS. Each app needs one:
+
+```bash
+fly ips allocate-v4 -a connections-multiplayer
+```
+
+Browsers only allow the microphone on `localhost` or over HTTPS, so to try voice chat from a phone in development, use `https://<your computer's LAN address>:4001` (see below).
+
 ## Starting the server
 
   * Run `mix setup` to install and setup dependencies

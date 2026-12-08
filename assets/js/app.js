@@ -371,8 +371,11 @@ Hooks.CloseHelpButton = {
   }
 }
 
-const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
-Hooks.VoiceChat = createVoiceChatHook(iceServers);
+// The STUN server tells the browser its public address, which it then offers
+// the server.
+Hooks.VoiceChat = createVoiceChatHook({
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+});
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 let liveSocket = new LiveSocket("/live", Socket, {

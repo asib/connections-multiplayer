@@ -20,7 +20,7 @@ if System.get_env("PHX_SERVER") do
   config :connections_multiplayer, ConnectionsMultiplayerWeb.Endpoint, server: true
 end
 
-if System.get_env("FLY_APP_NAME") do
+if config_env() == :prod and System.get_env("FLY_APP_NAME") do
   # On Fly.io, UDP only reaches a machine on the address that
   # fly-global-services resolves to, so voice chat must only offer that one.
   # The app also needs a dedicated IPv4 address: see the README.

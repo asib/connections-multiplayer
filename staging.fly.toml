@@ -33,7 +33,8 @@ kill_signal = 'SIGTERM'
 # Voice chat's WebRTC audio. Each player in voice chat takes one of these UDP
 # ports, which reach the machine only through the app's dedicated IPv4 address
 # (see the README). A start_port/end_port range carries no UDP, so every port is
-# listed. VOICE_CHAT_UDP_PORTS in [env] must name the same ports.
+# listed. VOICE_CHAT_UDP_PORTS in [env] must name the same ports, which
+# test/fly_toml_test.exs checks.
 [[services]]
   protocol = 'udp'
   internal_port = 50000

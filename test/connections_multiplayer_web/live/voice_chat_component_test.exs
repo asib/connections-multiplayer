@@ -1,17 +1,20 @@
-defmodule ConnectionsMultiplayerWeb.VoiceChatLiveTest do
+defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
   use ConnectionsMultiplayerWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 
-  alias ConnectionsMultiplayerWeb.{VoiceChat, VoiceChatClient, VoiceChatLive}
+  alias ConnectionsMultiplayerWeb.{VoiceChat, VoiceChatClient, VoiceChatHostLive}
   alias ExWebRTC.{ICECandidate, MediaStreamTrack, PeerConnection, SessionDescription}
 
   @connect_timeout 10_000
 
   setup %{conn: conn} do
     game_id = "game-#{System.unique_integer([:positive])}"
-    {:ok, view, html} = live_isolated(conn, VoiceChatLive, session: %{"game_id" => game_id})
-    %{view: view, html: html, game_id: game_id}
+    session = %{"game_id" => game_id, "test" => self()}
+    {:ok, view, html} = live_isolated(conn, VoiceChatHostLive, session: session)
+
+    # Send hook events to the component, as the hook's pushEventTo(this.el) does.
+    %{view: with_target(view, "#voice-chat"), html: html, game_id: game_id}
   end
 
   test "starts with a button to join", %{html: html} do
@@ -49,6 +52,16 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatLiveTest do
     relay_ice_until_connected(view, pc)
 
     assert eventually(fn -> not (render(view) =~ "Connecting…") end)
+  end
+
+  test "keeps the peer's messages from the LiveView, and lets the rest through", %{view: view} do
+    render_hook(view, "join", %{"session" => "s1"})
+    assert_push_event(view, "voice-chat:offer", %{session: "s1"})
+
+    send(view.pid, :something_else)
+
+    assert_receive {:host_received, :something_else}
+    refute_received {:host_received, {:voice_chat, _peer, _message}}
   end
 
   test "leaving stops the peer", %{view: view, game_id: game_id} do

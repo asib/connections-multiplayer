@@ -1,37 +1,78 @@
-defmodule ConnectionsMultiplayerWeb.VoiceChatLive do
+defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
   @moduledoc """
   The voice chat controls on a game's page, and the signaling between the
   browser and the player's `ConnectionsMultiplayerWeb.VoiceChat.Peer`.
 
-  `PlayLive` renders this LiveView nested inside itself, so the stream of
-  signaling messages doesn't re-render the game.
+  This is a component of the game's LiveView rather than a LiveView nested in
+  it, because LiveView destroys nested LiveViews, hooks and all, whenever the
+  socket reconnects. A component's hook survives a reconnect, so the browser
+  can rejoin voice chat on its own.
+
+  The player's peer runs in, and sends its messages to, the LiveView's
+  process. `attach_hook/1` passes them on to this component, so the LiveView
+  has to call it in `mount/3`.
 
   The `VoiceChat` hook in `assets/js/voice_chat.js` drives the browser's side.
   Every time the browser joins, it picks a new session id and sends it with
-  each event. The LiveView tags what it pushes with the same id. Each side
+  each event. The component tags what it pushes with the same id. Each side
   drops messages for any other session, which can still be on their way after
   the browser leaves and joins again.
   """
 
-  use ConnectionsMultiplayerWeb, :live_view
+  use ConnectionsMultiplayerWeb, :live_component
 
   alias ConnectionsMultiplayerWeb.VoiceChat.Peer
 
   require Logger
 
-  @impl true
-  def mount(_params, %{"game_id" => game_id}, socket) do
-    socket =
-      assign(socket,
-        game_id: game_id,
-        peer: nil,
-        session: nil,
-        status: :idle,
-        muted?: false,
-        error: nil
-      )
+  @id "voice-chat"
 
-    {:ok, socket, layout: false}
+  @doc """
+  Renders the voice chat for the game `game_id`.
+  """
+  attr :game_id, :string, required: true
+
+  def voice_chat(assigns) do
+    assigns = assign(assigns, :id, @id)
+
+    ~H"""
+    <.live_component module={__MODULE__} id={@id} game_id={@game_id} />
+    """
+  end
+
+  @doc """
+  Passes the voice chat's messages, which arrive at the LiveView's process, on
+  to the component, and lets every other message through to the LiveView.
+  """
+  @spec attach_hook(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def attach_hook(socket) do
+    Phoenix.LiveView.attach_hook(socket, :voice_chat, :handle_info, &forward_message/2)
+  end
+
+  defp forward_message({:voice_chat, _peer, _message} = message, socket) do
+    send_update(__MODULE__, id: @id, message: message)
+    {:halt, socket}
+  end
+
+  defp forward_message({:voice_chat_peer_down, _ref, :process, _peer, _reason} = message, socket) do
+    send_update(__MODULE__, id: @id, message: message)
+    {:halt, socket}
+  end
+
+  defp forward_message(_message, socket), do: {:cont, socket}
+
+  @impl true
+  def mount(socket) do
+    {:ok, assign(socket, peer: nil, session: nil, status: :idle, muted?: false, error: nil)}
+  end
+
+  @impl true
+  def update(%{message: message}, socket) do
+    {:ok, handle_message(message, socket)}
+  end
+
+  def update(assigns, socket) do
+    {:ok, assign(socket, :game_id, assigns.game_id)}
   end
 
   @impl true
@@ -120,7 +161,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatLive do
 
     case Peer.start(socket.assigns.game_id) do
       {:ok, peer} ->
-        Process.monitor(peer)
+        # The tag tells this monitor's message apart from the LiveView's own.
+        :erlang.monitor(:process, peer, tag: :voice_chat_peer_down)
 
         # The browser keeps its microphone, muted or not, when it reconnects,
         # so leave `muted?` as it is.
@@ -164,15 +206,14 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatLive do
     {:noreply, assign(socket, :error, error_message(reason))}
   end
 
-  @impl true
-  def handle_info({:voice_chat, peer, message}, %{assigns: %{peer: peer}} = socket) do
-    {:noreply, handle_peer_message(message, socket)}
+  defp handle_message({:voice_chat, peer, message}, %{assigns: %{peer: peer}} = socket) do
+    handle_peer_message(message, socket)
   end
 
-  # Messages from a peer the player has since left.
-  def handle_info({:voice_chat, _old_peer, _message}, socket), do: {:noreply, socket}
-
-  def handle_info({:DOWN, _ref, :process, peer, reason}, %{assigns: %{peer: peer}} = socket) do
+  defp handle_message(
+         {:voice_chat_peer_down, _ref, :process, peer, reason},
+         %{assigns: %{peer: peer}} = socket
+       ) do
     reason =
       case reason do
         {:shutdown, :connection_failed} -> "connection_failed"
@@ -180,10 +221,11 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatLive do
       end
 
     session = socket.assigns.session
-    {:noreply, socket |> assign(peer: nil, session: nil) |> push_ended(session, reason)}
+    socket |> assign(peer: nil, session: nil) |> push_ended(session, reason)
   end
 
-  def handle_info({:DOWN, _ref, :process, _old_peer, _reason}, socket), do: {:noreply, socket}
+  # Messages from a peer the player has since left.
+  defp handle_message(_message, socket), do: socket
 
   defp handle_peer_message({:offer, offer}, socket) do
     push_event(socket, "voice-chat:offer", %{session: socket.assigns.session, offer: offer})

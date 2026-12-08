@@ -219,7 +219,10 @@ beforeEach(() => {
   hook = {
     ...createVoiceChatHook({ iceServers }),
     el,
-    pushEvent: (event, payload) => pushed.push([event, payload]),
+    pushEventTo: (target, event, payload) => {
+      assert.equal(target, el, `pushed ${event} to something other than the hook's element`);
+      pushed.push([event, payload]);
+    },
     handleEvent: (event, handler) => (handlers[event] = handler),
   };
   hook.mounted();

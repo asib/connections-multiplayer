@@ -89,7 +89,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
 
     render_hook(view, "answer", %{"session" => "s1", "answer" => %{"type" => "answer"}})
 
-    refute_push_event(view, "voice-chat:ended", %{session: "s2"})
+    refute_push_event(view, "voice-chat:ended", %{session: "s1"})
     assert VoiceChat.peers(game_id) == [new_peer]
   end
 

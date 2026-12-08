@@ -13,6 +13,7 @@ kill_signal = 'SIGTERM'
   DATABASE_PATH = '/mnt/name/name.db'
   PHX_HOST = 'connections-multiplayer.fly.dev'
   PORT = '8080'
+  VOICE_CHAT_UDP_PORTS = '50000-50019'
 
 [[mounts]]
   source = 'name'
@@ -30,6 +31,74 @@ kill_signal = 'SIGTERM'
     type = 'connections'
     hard_limit = 1000
     soft_limit = 1000
+
+# Voice chat's WebRTC audio. Each player in voice chat takes one of these UDP
+# ports, which reach the machine only through the app's dedicated IPv4 address
+# (see the README). A start_port/end_port range carries no UDP, so every port is
+# listed. VOICE_CHAT_UDP_PORTS in [env] must name the same ports.
+[[services]]
+  protocol = 'udp'
+  internal_port = 50000
+
+  [[services.ports]]
+    port = 50000
+
+  [[services.ports]]
+    port = 50001
+
+  [[services.ports]]
+    port = 50002
+
+  [[services.ports]]
+    port = 50003
+
+  [[services.ports]]
+    port = 50004
+
+  [[services.ports]]
+    port = 50005
+
+  [[services.ports]]
+    port = 50006
+
+  [[services.ports]]
+    port = 50007
+
+  [[services.ports]]
+    port = 50008
+
+  [[services.ports]]
+    port = 50009
+
+  [[services.ports]]
+    port = 50010
+
+  [[services.ports]]
+    port = 50011
+
+  [[services.ports]]
+    port = 50012
+
+  [[services.ports]]
+    port = 50013
+
+  [[services.ports]]
+    port = 50014
+
+  [[services.ports]]
+    port = 50015
+
+  [[services.ports]]
+    port = 50016
+
+  [[services.ports]]
+    port = 50017
+
+  [[services.ports]]
+    port = 50018
+
+  [[services.ports]]
+    port = 50019
 
 [[vm]]
   memory = '1gb'

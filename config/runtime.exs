@@ -21,11 +21,20 @@ if System.get_env("PHX_SERVER") do
 end
 
 if config_env() == :prod and System.get_env("FLY_APP_NAME") do
-  # On Fly.io, UDP only reaches a machine on the address that
-  # fly-global-services resolves to, so voice chat must only offer that one.
-  # The app also needs a dedicated IPv4 address: see the README.
+  # On Fly.io, UDP only reaches a machine through the app's dedicated IPv4
+  # address (see the README), on the ports fly.toml declares as UDP services,
+  # at the address fly-global-services resolves to. So voice chat must only
+  # offer that address, and only those ports, which VOICE_CHAT_UDP_PORTS in
+  # fly.toml names as "first-last". Each player in voice chat takes one port.
+  [first_port, last_port] =
+    "VOICE_CHAT_UDP_PORTS"
+    |> System.fetch_env!()
+    |> String.split("-")
+    |> Enum.map(&String.to_integer/1)
+
   config :connections_multiplayer, :voice_chat,
-    ice_ip_filter: &ExWebRTC.ICE.FlyIpFilter.ip_filter/1
+    ice_ip_filter: &ExWebRTC.ICE.FlyIpFilter.ip_filter/1,
+    ice_port_range: first_port..last_port
 end
 
 if config_env() == :prod do

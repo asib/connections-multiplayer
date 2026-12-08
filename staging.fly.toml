@@ -37,6 +37,8 @@ kill_signal = 'SIGTERM'
 # test/fly_toml_test.exs checks.
 [[services]]
   protocol = 'udp'
+  # Required, but Fly doesn't rewrite UDP ports: each packet reaches the
+  # machine on the port it was sent to, not on internal_port.
   internal_port = 50000
 
   [[services.ports]]

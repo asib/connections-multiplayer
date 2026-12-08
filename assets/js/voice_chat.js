@@ -84,6 +84,8 @@ export function createVoiceChatHook({ iceServers }) {
     // When the socket drops, the game's LiveView stops on the server, and the
     // player's peer stops with it.
     disconnected() {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
       this.closeConnection();
     },
 
@@ -92,11 +94,19 @@ export function createVoiceChatHook({ iceServers }) {
       if (this.wantsVoice) this.connect();
     },
 
+    // Sends an event to this hook's component. LiveView rejects the push while
+    // the socket is disconnected, and the hook joins again once it reconnects.
+    push(event, payload) {
+      this.pushEventTo(this.el, event, payload)?.catch?.((error) => {
+        console.warn(`Voice chat: couldn't send ${event}`, error);
+      });
+    },
+
     async join() {
       if (this.wantsVoice) return;
 
       if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-        this.pushEventTo(this.el, "error", { reason: "unsupported" });
+        this.push("error", { reason: "unsupported" });
         return;
       }
 
@@ -108,7 +118,7 @@ export function createVoiceChatHook({ iceServers }) {
       } catch (error) {
         console.warn("Voice chat: couldn't get the microphone", error);
         this.wantsVoice = false;
-        this.pushEventTo(this.el, "error", { reason: "microphone" });
+        this.push("error", { reason: "microphone" });
         return;
       }
 
@@ -133,7 +143,7 @@ export function createVoiceChatHook({ iceServers }) {
       this.microphone?.getTracks().forEach((track) => track.stop());
       this.microphone = null;
 
-      if (notifyServer) this.pushEventTo(this.el, "leave", {});
+      if (notifyServer) this.push("leave", {});
     },
 
     connect() {
@@ -149,7 +159,7 @@ export function createVoiceChatHook({ iceServers }) {
         // A missing or empty candidate only marks the end of gathering, which
         // the server doesn't need.
         if (pc === this.pc && candidate?.candidate) {
-          this.pushEventTo(this.el, "ice", { session, candidate: candidate.toJSON() });
+          this.push("ice", { session, candidate: candidate.toJSON() });
         }
       };
 
@@ -166,7 +176,7 @@ export function createVoiceChatHook({ iceServers }) {
       };
 
       const muted = this.microphone?.getAudioTracks()[0]?.enabled === false;
-      this.pushEventTo(this.el, "join", { session, muted });
+      this.push("join", { session, muted });
     },
 
     // Drops the current connection and, after a delay, connects again with a
@@ -178,7 +188,7 @@ export function createVoiceChatHook({ iceServers }) {
       if (this.reconnectAttempts >= RECONNECT_DELAYS_MS.length) {
         console.error(`Voice chat: giving up after ${reason}`);
         this.leave();
-        this.pushEventTo(this.el, "error", { reason });
+        this.push("error", { reason });
         return;
       }
 
@@ -231,7 +241,7 @@ export function createVoiceChatHook({ iceServers }) {
       await pc.setLocalDescription(await pc.createAnswer());
 
       if (pc === this.pc) {
-        this.pushEventTo(this.el, "answer", {
+        this.push("answer", {
           session: this.session,
           answer: pc.localDescription.toJSON(),
         });
@@ -243,7 +253,7 @@ export function createVoiceChatHook({ iceServers }) {
       if (!microphone) return;
 
       microphone.enabled = !microphone.enabled;
-      this.pushEventTo(this.el, "mute", { muted: !microphone.enabled });
+      this.push("mute", { muted: !microphone.enabled });
     },
 
     playRemoteAudio(track, stream) {

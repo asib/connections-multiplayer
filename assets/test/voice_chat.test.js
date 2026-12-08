@@ -160,7 +160,7 @@ class FakePeerConnection {
 }
 
 const iceServers = [{ urls: "stun:stun.example.com" }];
-let microphone, getUserMedia, hook, pushed, handlers;
+let microphone, getUserMedia, hook, pushed, handlers, rejectPushes;
 
 function lastPc() {
   return FakePeerConnection.instances.at(-1);
@@ -220,12 +220,16 @@ beforeEach(() => {
 
   pushed = [];
   handlers = {};
+  rejectPushes = false;
   hook = {
     ...createVoiceChatHook({ iceServers }),
     el,
     pushEventTo: (target, event, payload) => {
       assert.equal(target, el, `pushed ${event} to something other than the hook's element`);
       pushed.push([event, payload]);
+      // LiveView's pushEventTo returns a promise that rejects while the socket
+      // is disconnected.
+      return rejectPushes ? Promise.reject(new Error("not connected")) : Promise.resolve();
     },
     handleEvent: (event, handler) => (handlers[event] = handler),
   };
@@ -458,6 +462,31 @@ test("lets go of the microphone when the page goes, without telling the server",
   assert.equal(microphone.stopped, true);
   assert.equal(lastPc().closed, true);
   assert.deepEqual(pushedEvents("leave"), []);
+});
+
+test("waits for the LiveView to reconnect before reconnecting itself", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await hook.join();
+  lastPc().changeState("failed");
+
+  hook.disconnected();
+  t.mock.timers.tick(60_000);
+  assert.equal(FakePeerConnection.instances.length, 1);
+
+  hook.reconnected();
+  assert.equal(FakePeerConnection.instances.length, 2);
+});
+
+test("handles pushes that LiveView rejects", async () => {
+  rejectPushes = true;
+
+  await hook.join();
+  await settle();
+
+  assert.deepEqual(
+    console.warn.mock.calls.map(({ arguments: [message] }) => message),
+    ["Voice chat: couldn't send join"],
+  );
 });
 
 test("stops answering clicks once destroyed", async () => {

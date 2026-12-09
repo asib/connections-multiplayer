@@ -97,20 +97,21 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
 
     test "keeps speaking through the pauses between words", %{game_id: game_id} do
-      alice = speaker(game_id, "alice", speaking_hold: 300)
+      alice = speaker(game_id, "alice", speaking_hold: 600)
       :ok = VoiceChat.subscribe_players(game_id)
 
       speak(alice)
 
-      for _word <- 1..5 do
+      for _word <- 1..15 do
         Process.sleep(100)
         speak(alice)
       end
 
-      refute_received %Broadcast{payload: %{joins: %{"alice" => %{metas: [%{speaking?: false}]}}}}
+      assert VoiceChat.players(game_id)["alice"] == true
+      refute_received %Broadcast{payload: %{leaves: %{"alice" => %{metas: [%{speaking?: true}]}}}}
 
-      assert_receive %Broadcast{payload: %{joins: %{"alice" => %{metas: [%{speaking?: false}]}}}},
-                     2_000
+      assert_receive %Broadcast{payload: %{leaves: %{"alice" => %{metas: [%{speaking?: true}]}}}},
+                     3_000
     end
   end
 

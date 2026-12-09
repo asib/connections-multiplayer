@@ -1,8 +1,10 @@
 <ul id="online_users" phx-update="stream" class="flex mb-4">
     <li :for={{dom_id, %{id: id, metas: [meta | _]}} <- @streams.presences} id={dom_id}
-        class="size-12 sm:size-[4rem] mr-2" aria-label={"Anonymous #{avatar_name(id)}"} phx-hook="Avatar"
-        data-avatar-id={id}>
-        <div class={["w-full rounded-full", meta.colour]}>
+        class="group size-12 sm:size-[4rem] mr-2"
+        aria-label={"Anonymous #{avatar_name(id)}#{if id in @speaking, do: ", speaking"}"} phx-hook="Avatar"
+        data-avatar-id={id} data-speaking={id in @speaking}>
+        <div class={["w-full rounded-full transition-shadow duration-150", meta.colour,
+            "group-data-[speaking]:ring-4 group-data-[speaking]:ring-green-500 group-data-[speaking]:ring-offset-2"]}>
             <img src={"/images/avatars/#{avatar_name(id)}.png"} alt={"Anonymous #{avatar_name(id)}"}
                 class="p-3 sm:p-4 w-full" />
         </div>

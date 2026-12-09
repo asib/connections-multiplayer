@@ -4,6 +4,7 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
   alias ConnectionsMultiplayerWeb.Game
   alias ConnectionsMultiplayerWeb.GameRegistry
   alias ConnectionsMultiplayerWeb.Presence
+  alias ConnectionsMultiplayerWeb.Speaking
   alias ConnectionsMultiplayerWeb.VoiceChatComponent
   alias Phoenix.LiveView.AsyncResult
 
@@ -21,6 +22,7 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
         fn -> load_game(game_id) end
       )
       |> VoiceChatComponent.attach_hook()
+      |> Speaking.attach(game_id)
 
     socket =
       if connected?(socket) do

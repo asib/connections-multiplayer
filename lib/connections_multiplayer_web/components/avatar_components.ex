@@ -31,7 +31,6 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
     <li
       id={@id}
       class="group relative size-12 sm:size-[4rem] mr-2"
-      aria-label={label(@player, @in_voice_chat, @speaking)}
       phx-hook="Avatar"
       data-avatar-id={@player}
       data-in-voice-chat={@in_voice_chat}
@@ -42,9 +41,11 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
         @colour,
         "group-data-[speaking]:ring-4 group-data-[speaking]:ring-green-500 group-data-[speaking]:ring-offset-2"
       ]}>
+        <%!-- Screen readers ignore a list item's own label, so the image's
+        text says whether the player is in voice chat or speaking. --%>
         <img
           src={"/images/avatars/#{avatar_name(@player)}.png"}
-          alt={"Anonymous #{avatar_name(@player)}"}
+          alt={label(@player, @in_voice_chat, @speaking)}
           class="p-3 sm:p-4 w-full"
         />
       </div>

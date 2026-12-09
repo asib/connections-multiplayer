@@ -36,6 +36,11 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
     set_speaking(alice, true)
     assert_eventually(fn -> showing(view, :ring) == ["Alice-1"] end)
 
+    # What screen readers read out for each avatar.
+    assert image_text(view, "Alice-1") == "Anonymous Alice, speaking"
+    assert image_text(view, "Bob-1") == "Anonymous Bob, in voice chat"
+    assert image_text(view, "Carol-1") == "Anonymous Carol"
+
     set_speaking(alice, false)
     assert_eventually(fn -> showing(view, :ring) == [] end)
     assert showing(view, :badge) == ["Alice-1", "Bob-1"]
@@ -137,6 +142,15 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
 
   defp shows?(avatar, :badge), do: Floki.find(avatar, ".hero-microphone-micro") != []
   defp shows?(avatar, :ring), do: Floki.attribute(avatar, "data-speaking") != []
+
+  defp image_text(view, player) do
+    view
+    |> render()
+    |> Floki.parse_fragment!()
+    |> Floki.find(~s(li[data-avatar-id="#{player}"] img))
+    |> Floki.attribute("alt")
+    |> Enum.join()
+  end
 
   defp tooltip(view, player) do
     view

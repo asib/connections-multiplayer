@@ -112,7 +112,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
       speak(alice)
 
+      # A microphone keeps sending packets through a pause, at a quiet level.
       for _word <- 1..15 do
+        hear(alice, 127)
         Process.sleep(100)
         speak(alice)
       end

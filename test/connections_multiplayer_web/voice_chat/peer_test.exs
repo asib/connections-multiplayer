@@ -50,10 +50,11 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
   describe "speaking" do
     test "lists the player in voice chat, not speaking, until they leave", %{game_id: game_id} do
-      alice = connect(game_id, "alice")
+      {:ok, alice} = Peer.start(game_id, "alice")
+      assert_receive {:voice_chat, ^alice, {:offer, _offer}}
       assert VoiceChat.players(game_id) == %{"alice" => false}
 
-      :ok = Peer.leave(VoiceChatClient.peer(alice))
+      :ok = Peer.leave(alice)
       assert_eventually(fn -> VoiceChat.players(game_id) == %{} end)
     end
 
@@ -266,23 +267,22 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
   end
 
-  defp connect(game_id, player \\ "player", peer_opts \\ []) do
-    {:ok, client} = VoiceChatClient.start_link(game_id, player, peer_opts)
+  defp connect(game_id) do
+    {:ok, client} = VoiceChatClient.start_link(game_id)
     assert_receive {:client_state, ^client, :connected}, @connect_timeout
     client
   end
 
   # ExWebRTC's PeerConnection.send_rtp/3 replaces a packet's header extensions
   # with its own, so a client can't send audio levels the way browsers do.
-  # Instead, these tests hand the peer packets the way the peer's
-  # PeerConnection does, with the audio level extension at the id from the
-  # peer's offer.
+  # Instead, these tests start a peer with no client to connect to, and hand
+  # the peer packets the way the peer's PeerConnection does, with the audio
+  # level extension at the id from the peer's offer.
   defp speaker(game_id, player, peer_opts \\ []) do
-    client = connect(game_id, player, peer_opts)
-    assert_received {:client_offer, ^client, sdp}
+    {:ok, peer} = Peer.start(game_id, player, peer_opts)
+    assert_receive {:voice_chat, ^peer, {:offer, %{"sdp" => sdp}}}
     [_line, id] = Regex.run(~r{^a=extmap:(\d+) urn:ietf:params:rtp-hdrext:ssrc-audio-level}m, sdp)
 
-    peer = VoiceChatClient.peer(client)
     %{pc: pc, mic_track_id: track_id} = :sys.get_state(peer)
     %{peer: peer, pc: pc, track_id: track_id, level_id: String.to_integer(id)}
   end

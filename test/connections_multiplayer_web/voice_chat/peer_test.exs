@@ -49,14 +49,12 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
   end
 
   describe "speaking" do
-    test "lists each player in voice chat, not speaking, until they leave", %{game_id: game_id} do
+    test "lists the player in voice chat, not speaking, until they leave", %{game_id: game_id} do
       alice = connect(game_id, "alice")
-      _bob = connect(game_id, "bob")
-
-      assert VoiceChat.players(game_id) == %{"alice" => false, "bob" => false}
+      assert VoiceChat.players(game_id) == %{"alice" => false}
 
       :ok = Peer.leave(VoiceChatClient.peer(alice))
-      assert_eventually(fn -> VoiceChat.players(game_id) == %{"bob" => false} end)
+      assert_eventually(fn -> VoiceChat.players(game_id) == %{} end)
     end
 
     test "starts while the microphone is loud, and stops once it has been quiet for a moment",

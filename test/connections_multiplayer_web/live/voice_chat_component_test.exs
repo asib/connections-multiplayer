@@ -2,6 +2,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
   use ConnectionsMultiplayerWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  import ConnectionsMultiplayerWeb.Eventually
 
   alias ConnectionsMultiplayerWeb.{VoiceChat, VoiceChatClient, VoiceChatHostLive}
   alias ExWebRTC.{ICECandidate, MediaStreamTrack, PeerConnection, SessionDescription}
@@ -10,7 +11,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
 
   setup %{conn: conn} do
     game_id = "game-#{System.unique_integer([:positive])}"
-    session = %{"game_id" => game_id, "test" => self()}
+    session = %{"game_id" => game_id, "player" => "Duck-1", "test" => self()}
     {:ok, view, html} = live_isolated(conn, VoiceChatHostLive, session: session)
 
     # Send hook events to the component, as the hook's pushEventTo(this.el) does.
@@ -22,7 +23,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     refute html =~ ~s(data-voice-chat-action="mute")
   end
 
-  test "joining starts a peer and relays its offer, tagged with the session", %{
+  test "joining starts a peer for the player and relays its offer, tagged with the session", %{
     view: view,
     game_id: game_id
   } do
@@ -39,7 +40,10 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     assert html =~ ~s(data-voice-chat-action="mute")
   end
 
-  test "connects the browser to its peer", %{view: view} do
+  test "connects the browser to its peer, and then lists the player in voice chat", %{
+    view: view,
+    game_id: game_id
+  } do
     render_hook(view, "join", %{"session" => "s1"})
     assert_push_event(view, "voice-chat:offer", %{session: "s1", offer: offer})
 
@@ -51,7 +55,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
 
     relay_ice_until_connected(view, pc)
 
-    assert eventually(fn -> not (render(view) =~ "Connecting…") end)
+    assert_eventually(fn -> not (render(view) =~ "Connecting…") end)
+    assert_eventually(fn -> VoiceChat.players(game_id) == %{"Duck-1" => false} end)
   end
 
   test "keeps the peer's messages from the LiveView, and lets the rest through", %{view: view} do
@@ -190,20 +195,6 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
         :ok
     after
       @connect_timeout -> flunk("the browser's peer connection never connected")
-    end
-  end
-
-  defp eventually(fun, attempts_left \\ 100) do
-    cond do
-      fun.() ->
-        true
-
-      attempts_left == 0 ->
-        false
-
-      true ->
-        Process.sleep(50)
-        eventually(fun, attempts_left - 1)
     end
   end
 end

@@ -12,10 +12,10 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatHostLive do
   alias ConnectionsMultiplayerWeb.VoiceChatComponent
 
   @impl true
-  def mount(_params, %{"game_id" => game_id, "test" => test}, socket) do
+  def mount(_params, %{"game_id" => game_id, "player" => player, "test" => test}, socket) do
     socket =
       socket
-      |> assign(game_id: game_id, test: test)
+      |> assign(game_id: game_id, player: player, test: test)
       |> VoiceChatComponent.attach_hook()
 
     {:ok, socket, layout: false}
@@ -24,7 +24,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatHostLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <VoiceChatComponent.voice_chat game_id={@game_id} />
+    <VoiceChatComponent.voice_chat game_id={@game_id} player={@player} />
     """
   end
 

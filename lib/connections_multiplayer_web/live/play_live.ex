@@ -1,10 +1,13 @@
 defmodule ConnectionsMultiplayerWeb.PlayLive do
   use ConnectionsMultiplayerWeb, :live_view
 
+  import ConnectionsMultiplayerWeb.AvatarComponents
+
   alias ConnectionsMultiplayerWeb.Game
   alias ConnectionsMultiplayerWeb.GameRegistry
   alias ConnectionsMultiplayerWeb.Presence
   alias ConnectionsMultiplayerWeb.VoiceChatComponent
+  alias ConnectionsMultiplayerWeb.VoiceChatPlayers
   alias Phoenix.LiveView.AsyncResult
 
   require Logger
@@ -21,6 +24,7 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
         fn -> load_game(game_id) end
       )
       |> VoiceChatComponent.attach_hook()
+      |> VoiceChatPlayers.attach(game_id)
 
     socket =
       if connected?(socket) do
@@ -266,12 +270,6 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
     end
   end
 
-  defp border_colour_from_bg_colour(nil), do: nil
-
-  defp border_colour_from_bg_colour(colour) do
-    String.replace_prefix(colour, "bg-", "border-")
-  end
-
   defp card_button_class(params) do
     [
       "rounded-md font-bold overflow-hidden",
@@ -296,13 +294,5 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
 
   defp hintable(cards) do
     !cards.ok? || is_nil(cards.result) || map_size(cards.result) > 4
-  end
-
-  defp avatar_name(nil), do: nil
-  defp avatar_name(""), do: nil
-
-  defp avatar_name(id) do
-    [name, _] = String.split(id, "-")
-    name
   end
 end

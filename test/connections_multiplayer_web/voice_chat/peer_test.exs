@@ -1,9 +1,14 @@
 defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
   use ExUnit.Case, async: true
 
+  import ConnectionsMultiplayerWeb.Eventually
+
+  alias ConnectionsMultiplayerWeb.VoiceChat
   alias ConnectionsMultiplayerWeb.VoiceChat.Peer
   alias ConnectionsMultiplayerWeb.VoiceChatClient
+  alias ExRTP.Packet.Extension.AudioLevel
   alias ExWebRTC.{PeerConnection, SessionDescription}
+  alias Phoenix.Socket.Broadcast
 
   @connect_timeout 10_000
 
@@ -45,6 +50,83 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
   end
 
+  describe "speaking" do
+    test "lists the player in voice chat, not speaking, once connected, until they leave", %{
+      game_id: game_id
+    } do
+      {:ok, alice} = Peer.start(game_id, "alice")
+      assert_receive {:voice_chat, ^alice, {:offer, _offer}}
+      assert VoiceChat.players(game_id) == %{}
+
+      connection_up(alice)
+      assert VoiceChat.players(game_id) == %{"alice" => false}
+
+      # As when the connection drops and comes back.
+      connection_up(alice)
+      assert VoiceChat.players(game_id) == %{"alice" => false}
+
+      :ok = Peer.leave(alice)
+      assert_eventually(fn -> VoiceChat.players(game_id) == %{} end)
+    end
+
+    test "starts while the microphone is loud, and stops once it has been quiet for a moment",
+         %{game_id: game_id} do
+      alice = speaker(game_id, "alice", speaking_hold: 200)
+
+      speak(alice)
+      assert VoiceChat.players(game_id)["alice"] == true
+
+      hear(alice, 127)
+      assert_eventually(fn -> VoiceChat.players(game_id)["alice"] == false end)
+    end
+
+    test "doesn't count a click, quiet packets or packets without a level", %{game_id: game_id} do
+      alice = speaker(game_id, "alice")
+
+      for _click <- 1..3 do
+        hear(alice, 10)
+        hear(alice, 10)
+        hear(alice, 127)
+        hear(alice, nil)
+      end
+
+      assert VoiceChat.players(game_id)["alice"] == false
+    end
+
+    test "stops even while the microphone clicks now and then", %{game_id: game_id} do
+      alice = speaker(game_id, "alice", speaking_hold: 200)
+      speak(alice)
+
+      for _click <- 1..20 do
+        hear(alice, 10)
+        hear(alice, 127)
+        Process.sleep(50)
+      end
+
+      assert VoiceChat.players(game_id)["alice"] == false
+    end
+
+    test "keeps speaking through the pauses between words", %{game_id: game_id} do
+      alice = speaker(game_id, "alice", speaking_hold: 600)
+      :ok = VoiceChat.subscribe_players(game_id)
+
+      speak(alice)
+
+      # A microphone keeps sending packets through a pause, at a quiet level.
+      for _word <- 1..15 do
+        hear(alice, 127)
+        Process.sleep(100)
+        speak(alice)
+      end
+
+      assert VoiceChat.players(game_id)["alice"] == true
+      refute_received %Broadcast{payload: %{leaves: %{"alice" => %{metas: [%{speaking?: true}]}}}}
+
+      assert_receive %Broadcast{payload: %{leaves: %{"alice" => %{metas: [%{speaking?: true}]}}}},
+                     3_000
+    end
+  end
+
   describe "leaving" do
     test "renegotiates to stop sending the player who left", %{game_id: game_id} do
       alice = connect(game_id)
@@ -76,7 +158,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
 
     test "does nothing when the peer has already stopped", %{game_id: game_id} do
-      {:ok, peer} = Peer.start(game_id)
+      {:ok, peer} = Peer.start(game_id, "player")
       :ok = Peer.leave(peer)
 
       assert Peer.leave(peer) == :ok
@@ -87,7 +169,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
   describe "stopping" do
     test "happens when the owner exits, and stops the peer connection", %{game_id: game_id} do
       owner = spawn(fn -> Process.sleep(:infinity) end)
-      {:ok, peer} = Peer.start(game_id, owner: owner)
+      {:ok, peer} = Peer.start(game_id, "player", owner: owner)
       %{pc: pc} = :sys.get_state(peer)
       peer_ref = Process.monitor(peer)
       pc_ref = Process.monitor(pc)
@@ -99,7 +181,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
 
     test "happens when the peer connection fails, after telling the owner", %{game_id: game_id} do
-      {:ok, peer} = Peer.start(game_id)
+      {:ok, peer} = Peer.start(game_id, "player")
       %{pc: pc} = :sys.get_state(peer)
       ref = Process.monitor(peer)
 
@@ -120,7 +202,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
         ice_port_range: port..port
       ]
 
-      {:ok, peer} = Peer.start(game_id, peer_connection: pc_opts)
+      {:ok, peer} = Peer.start(game_id, "player", peer_connection: pc_opts)
       ref = Process.monitor(peer)
 
       assert_receive {:DOWN, ^ref, :process, ^peer, {:shutdown, :no_free_port}}
@@ -129,7 +211,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
   describe "signaling" do
     test "offers a transceiver for the microphone first", %{game_id: game_id} do
-      {:ok, peer} = Peer.start(game_id)
+      {:ok, peer} = Peer.start(game_id, "player")
 
       assert_receive {:voice_chat, ^peer,
                       {:offer, %{"type" => "offer", "mic_mid" => "0"} = offer}}
@@ -138,7 +220,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
 
     test "rejects an answer that isn't one", %{game_id: game_id} do
-      {:ok, peer} = Peer.start(game_id)
+      {:ok, peer} = Peer.start(game_id, "player")
       assert_receive {:voice_chat, ^peer, {:offer, _offer}}
 
       assert Peer.apply_answer(peer, %{"type" => "offer", "sdp" => "v=0"}) ==
@@ -150,7 +232,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     end
 
     test "ignores ICE candidates it can't use", %{game_id: game_id} do
-      {:ok, peer} = Peer.start(game_id)
+      {:ok, peer} = Peer.start(game_id, "player")
 
       Peer.add_ice_candidate(peer, %{"not" => "a candidate"})
       Peer.add_ice_candidate(peer, %{"candidate" => "candidate:1 1 UDP 1 10.0.0.1 9 typ host"})
@@ -172,7 +254,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     test "keeps waiting for the browser's checks after the browser ends its candidates", %{
       game_id: game_id
     } do
-      {:ok, peer} = Peer.start(game_id)
+      {:ok, peer} = Peer.start(game_id, "player")
       assert_receive {:voice_chat, ^peer, {:offer, offer}}
 
       {:ok, browser} =
@@ -203,6 +285,49 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
     assert_receive {:client_state, ^client, :connected}, @connect_timeout
     client
   end
+
+  # ExWebRTC's PeerConnection.send_rtp/3 replaces a packet's header extensions
+  # with its own, so a client can't send audio levels the way browsers do.
+  # Instead, these tests start a peer with no client to connect to, and hand
+  # the peer packets the way the peer's PeerConnection does, with the audio
+  # level extension at the id from the peer's offer.
+  defp speaker(game_id, player, peer_opts \\ []) do
+    {:ok, peer} = Peer.start(game_id, player, peer_opts)
+    assert_receive {:voice_chat, ^peer, {:offer, %{"sdp" => sdp}}}
+    connection_up(peer)
+    [_line, id] = Regex.run(~r{^a=extmap:(\d+) urn:ietf:params:rtp-hdrext:ssrc-audio-level}m, sdp)
+
+    %{pc: pc, mic_track_id: track_id} = :sys.get_state(peer)
+    %{peer: peer, pc: pc, track_id: track_id, level_id: String.to_integer(id)}
+  end
+
+  # Tells the peer that the peer's connection is up, as the peer's
+  # PeerConnection does, and waits for the peer to handle the news.
+  defp connection_up(peer) do
+    %{pc: pc} = :sys.get_state(peer)
+    send(peer, {:ex_webrtc, pc, {:connection_state_change, :connected}})
+    :sys.get_state(peer)
+  end
+
+  # Gives the speaker's peer a packet with the audio level `level`, or with no
+  # level when `level` is nil, and waits for the peer to handle it.
+  defp hear(speaker, level) do
+    packet = ExRTP.Packet.new("audio", payload_type: 111)
+
+    packet =
+      if level do
+        extension = false |> AudioLevel.new(level) |> AudioLevel.to_raw(speaker.level_id)
+        ExRTP.Packet.add_extension(packet, extension)
+      else
+        packet
+      end
+
+    send(speaker.peer, {:ex_webrtc, speaker.pc, {:rtp, speaker.track_id, nil, packet}})
+    :sys.get_state(speaker.peer)
+  end
+
+  # A syllable's worth of loud packets.
+  defp speak(speaker), do: for(_packet <- 1..5, do: hear(speaker, 20))
 
   # Keeps the speaker talking for a while, so that a packet wrongly on its way
   # to the listener has time to arrive.

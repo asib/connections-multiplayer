@@ -27,6 +27,22 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   The peer stops when its owner exits, when the browser leaves, when the peer
   connection fails, or with `{:shutdown, :no_free_port}` when every UDP port
   it may use is taken. The owner should monitor the peer to find out.
+
+  ## Listing and speaking
+
+  Once the peer connection first reports `:connected`, the peer lists its
+  player in the game's voice chat with
+  `ConnectionsMultiplayerWeb.VoiceChat.list_player/2`, so that a player whose
+  connection never comes up is never shown as in voice chat. The peer then
+  tells the rest of the game when the player is speaking, through
+  `ConnectionsMultiplayerWeb.VoiceChat.set_speaking/3`. Browsers measure how
+  loud each audio packet is, and put the level in an RTP header extension
+  (RFC 6464) that the peer asks for in its offers. Only a few loud packets in
+  a row count as sound, so that a click, a knock or a keystroke near the
+  microphone doesn't. The player starts speaking at the first sound, and
+  stops once there has been no sound for the `:speaking_hold` option's time,
+  so that the pauses between words don't count either. A muted browser sends
+  silence, or nothing at all, so a muted player is never speaking.
   """
 
   use GenServer, restart: :temporary
@@ -34,7 +50,18 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   require Logger
 
   alias ConnectionsMultiplayerWeb.VoiceChat
+  alias ExRTP.Packet.Extension.AudioLevel
   alias ExWebRTC.{ICECandidate, MediaStreamTrack, PeerConnection, SessionDescription}
+  alias ExWebRTC.PeerConnection.Configuration
+
+  @audio_level_uri "urn:ietf:params:rtp-hdrext:ssrc-audio-level"
+
+  # Audio levels run from 0, the loudest, to 127, silence. Each is how many
+  # decibels a packet is below the loudest a packet can be. A packet at
+  # @speaking_level or louder counts as loud.
+  @speaking_level 40
+  @speaking_onset 3
+  @speaking_hold 500
 
   @type message() ::
           {:offer, map()}
@@ -44,19 +71,23 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   ## API
 
   @doc """
-  Starts a peer in the voice chat of `game_id`, under the voice chat's supervisor.
+  Starts a peer for `player` in the voice chat of `game_id`, under the voice
+  chat's supervisor.
 
   ## Options
 
     * `:owner` - the process to signal and to stop with. Defaults to the caller.
     * `:peer_connection` - options for `ExWebRTC.PeerConnection.start_link/1`.
       Defaults to `ConnectionsMultiplayerWeb.VoiceChat.peer_connection_options/0`.
+    * `:speaking_hold` - how long, in milliseconds, the microphone has to be
+      quiet before the player stops speaking. Defaults to #{@speaking_hold}.
   """
-  @spec start(String.t(), Keyword.t()) :: DynamicSupervisor.on_start_child()
-  def start(game_id, opts \\ []) do
+  @spec start(String.t(), String.t(), Keyword.t()) :: DynamicSupervisor.on_start_child()
+  def start(game_id, player, opts \\ []) do
     opts =
       opts
       |> Keyword.put(:game_id, game_id)
+      |> Keyword.put(:player, player)
       |> Keyword.put_new(:owner, self())
       |> Keyword.put_new_lazy(:peer_connection, &VoiceChat.peer_connection_options/0)
 
@@ -109,6 +140,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
 
     state = %{
       game_id: Keyword.fetch!(opts, :game_id),
+      player: Keyword.fetch!(opts, :player),
       owner: owner,
       pc: nil,
       mic_transceiver_id: nil,
@@ -118,7 +150,18 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       # Other peers in the game, by pid, each with the transceiver that
       # carries their audio to this player and the monitor that tells us they
       # left.
-      others: %{}
+      others: %{},
+      # The id of the audio level header extension, from the first offer.
+      audio_level_id: nil,
+      # Whether the peer has listed its player in the voice chat, which it
+      # does once the connection first comes up.
+      listed?: false,
+      speaking?: false,
+      # How many loud packets have arrived in a row, and when the last sound
+      # (@speaking_onset or more loud packets in a row) did.
+      loud_packets: 0,
+      loud_at: nil,
+      speaking_hold: Keyword.get(opts, :speaking_hold, @speaking_hold)
     }
 
     # A new peer connection generates its DTLS key and certificate, which
@@ -129,7 +172,14 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
 
   @impl true
   def handle_continue({:start_peer_connection, pc_opts}, state) do
-    {:ok, pc} = PeerConnection.start_link(pc_opts)
+    rtp_header_extensions =
+      Configuration.default_rtp_header_extensions() ++ [%{type: :audio, uri: @audio_level_uri}]
+
+    {:ok, pc} =
+      pc_opts
+      |> Keyword.put_new(:rtp_header_extensions, rtp_header_extensions)
+      |> PeerConnection.start_link()
+
     {:ok, mic} = PeerConnection.add_transceiver(pc, :audio, direction: :recvonly)
     state = %{state | pc: pc, mic_transceiver_id: mic.id, mic_track_id: mic.receiver.track.id}
 
@@ -189,6 +239,18 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
     {:noreply, add_other(state, other)}
   end
 
+  def handle_info(:speaking_check, state) do
+    quiet_for = System.monotonic_time(:millisecond) - state.loud_at
+
+    if quiet_for >= state.speaking_hold do
+      :ok = VoiceChat.set_speaking(state.game_id, state.player, false)
+      {:noreply, %{state | speaking?: false, loud_packets: 0}}
+    else
+      Process.send_after(self(), :speaking_check, state.speaking_hold - quiet_for)
+      {:noreply, state}
+    end
+  end
+
   def handle_info({:DOWN, _ref, :process, owner, _reason}, %{owner: owner} = state) do
     {:stop, {:shutdown, :owner_down}, state}
   end
@@ -213,6 +275,10 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   defp handle_peer_connection_message(:negotiation_needed, state) do
     {:ok, offer} = PeerConnection.create_offer(state.pc)
     :ok = PeerConnection.set_local_description(state.pc, offer)
+
+    # The browser answers with the offer's extension ids, which stay the same
+    # in later offers.
+    state = %{state | audio_level_id: state.audio_level_id || audio_level_id(offer.sdp)}
 
     offer =
       offer
@@ -245,18 +311,17 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
     {:stop, {:shutdown, :no_free_port}, state}
   end
 
-  defp handle_peer_connection_message({:rtp, track_id, _rid, packet}, state) do
-    if track_id == state.mic_track_id do
-      VoiceChat.broadcast_rtp(state.game_id, packet)
-    end
-
-    {:noreply, state}
+  defp handle_peer_connection_message({:rtp, track_id, _rid, packet}, state)
+       when track_id == state.mic_track_id do
+    VoiceChat.broadcast_rtp(state.game_id, packet)
+    {:noreply, hear(state, packet)}
   end
 
   defp handle_peer_connection_message({:connection_state_change, conn_state}, state) do
     notify(state, {:connection_state, conn_state})
 
     case conn_state do
+      :connected -> {:noreply, list_player(state)}
       :failed -> {:stop, {:shutdown, :connection_failed}, state}
       :closed -> {:stop, {:shutdown, :connection_closed}, state}
       _other -> {:noreply, state}
@@ -264,6 +329,57 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   end
 
   defp handle_peer_connection_message(_message, state), do: {:noreply, state}
+
+  # Until the connection is up, the player can't hear or be heard, so the
+  # player isn't listed in the voice chat. No audio arrives before then
+  # either, so the player can't start speaking unlisted. A connection can
+  # come back up after dropping, which mustn't list the player twice.
+  defp list_player(%{listed?: true} = state), do: state
+
+  defp list_player(state) do
+    :ok = VoiceChat.list_player(state.game_id, state.player)
+    %{state | listed?: true}
+  end
+
+  ## Speaking
+
+  defp hear(state, packet) do
+    if loud?(state, packet) do
+      state = %{state | loud_packets: state.loud_packets + 1}
+
+      cond do
+        state.loud_packets < @speaking_onset -> state
+        state.speaking? -> %{state | loud_at: System.monotonic_time(:millisecond)}
+        true -> start_speaking(state)
+      end
+    else
+      %{state | loud_packets: 0}
+    end
+  end
+
+  defp loud?(%{audio_level_id: nil}, _packet), do: false
+
+  defp loud?(state, packet) do
+    with {:ok, extension} <- ExRTP.Packet.fetch_extension(packet, state.audio_level_id),
+         {:ok, %AudioLevel{level: level}} <- AudioLevel.from_raw(extension) do
+      level <= @speaking_level
+    else
+      _no_level -> false
+    end
+  end
+
+  defp start_speaking(state) do
+    :ok = VoiceChat.set_speaking(state.game_id, state.player, true)
+    Process.send_after(self(), :speaking_check, state.speaking_hold)
+    %{state | speaking?: true, loud_at: System.monotonic_time(:millisecond)}
+  end
+
+  defp audio_level_id(sdp) do
+    case Regex.run(~r{^a=extmap:(\d+)(?:/\w+)? #{Regex.escape(@audio_level_uri)}}m, sdp) do
+      [_line, id] -> String.to_integer(id)
+      nil -> nil
+    end
+  end
 
   ## Helpers
 

@@ -54,6 +54,17 @@ defmodule ConnectionsMultiplayerWeb.Presence do
   def list_online_users(game_id),
     do: list("game:#{game_id}:online_users") |> Enum.map(fn {_id, presence} -> presence end)
 
+  @doc """
+  Returns the online user `id` in the game `game_id`, in the same form as
+  `list_online_users/1`, or `nil` when the user isn't online.
+  """
+  def get_online_user(game_id, id) do
+    case get_by_key("game:#{game_id}:online_users", id) do
+      [] -> nil
+      presence -> presence
+    end
+  end
+
   def subscribe(game_id),
     do:
       Phoenix.PubSub.subscribe(

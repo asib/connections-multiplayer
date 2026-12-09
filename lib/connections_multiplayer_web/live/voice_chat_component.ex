@@ -32,11 +32,15 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
   """
   attr :game_id, :string, required: true
 
+  attr :player, :string,
+    required: true,
+    doc: "the player's avatar id, which LiveView only assigns once connected"
+
   def voice_chat(assigns) do
     assigns = assign(assigns, :id, @id)
 
     ~H"""
-    <.live_component module={__MODULE__} id={@id} game_id={@game_id} />
+    <.live_component module={__MODULE__} id={@id} game_id={@game_id} player={@player} />
     """
   end
 
@@ -72,7 +76,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
   end
 
   def update(assigns, socket) do
-    {:ok, assign(socket, :game_id, assigns.game_id)}
+    {:ok, assign(socket, game_id: assigns.game_id, player: assigns.player)}
   end
 
   @impl true
@@ -161,7 +165,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponent do
     # says which, because the LiveView may have restarted in the meantime.
     socket = socket |> stop_peer() |> assign(:muted?, params["muted"] == true)
 
-    case Peer.start(socket.assigns.game_id) do
+    case Peer.start(socket.assigns.game_id, socket.assigns.player) do
       {:ok, peer} ->
         # The tag tells this monitor's message apart from the LiveView's own.
         :erlang.monitor(:process, peer, tag: :voice_chat_peer_down)

@@ -34,7 +34,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatClient do
   @impl true
   def init({game_id, test}) do
     {:ok, pc} = PeerConnection.start_link(ice_servers: [], ice_ip_filter: &ipv4?/1)
-    {:ok, peer} = Peer.start(game_id, owner: self())
+    {:ok, peer} = Peer.start(game_id, "player", owner: self())
     Process.monitor(peer)
 
     mic = MediaStreamTrack.new(:audio, [MediaStreamTrack.generate_stream_id()])

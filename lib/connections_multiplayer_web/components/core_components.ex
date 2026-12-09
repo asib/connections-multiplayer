@@ -597,12 +597,16 @@ defmodule ConnectionsMultiplayerWeb.CoreComponents do
     """
   end
 
+  attr :id, :string,
+    default: nil,
+    doc: "a stable id keeps the tooltip, and its hook, when its parent re-renders"
+
   attr :class, :any, default: nil
   slot :inner_block, required: true
 
   def tooltip(assigns) do
     ~H"""
-    <div id={random_id("tt")} class={["tooltip", @class]} role="tooltip" phx-hook="TooltipHook">
+    <div id={@id || random_id("tt")} class={["tooltip", @class]} role="tooltip" phx-hook="TooltipHook">
       {render_slot(@inner_block)}
       <div class="arrow" data-popper-arrow></div>
     </div>

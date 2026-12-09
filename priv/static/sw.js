@@ -1,28 +1,24 @@
 // The service worker for Connections Multiplayer, registered by app.js.
 //
-// It handles two kinds of request, and leaves every other one, such as the
-// LiveView websocket, voice chat and form posts, to the browser:
+// It handles only page loads, and leaves every other request, such as the
+// LiveView websocket, voice chat, form posts and static files, to the
+// browser. Pages always come from the network, and the worker stores
+// nothing, because each page carries its own CSRF token and LiveView
+// session. When the network can't be reached, the worker shows an offline
+// page instead of the browser's own error.
 //
-// - Pages always come from the network, and the worker never stores them,
-//   because each one carries its own CSRF token and LiveView session. When
-//   the network can't be reached, the worker shows an offline page instead
-//   of the browser's own error.
-// - Digested static files, whose URLs end in "?vsn=d", never change: a new
-//   version gets a new name. So the worker keeps each one it fetches and
-//   serves it from the cache afterwards, keeping only the newest version.
+// Static files don't need the worker: Plug.Static serves their digested
+// URLs, which end in "?vsn=d", with a cache-control header that lets the
+// browser's HTTP cache keep them for a year.
 //
 // Browsers check for a new version of this file on each visit, and a new
 // version takes over straight away.
-
-const CACHE = "static-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const names = await caches.keys();
-      await Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name)));
       // Lets the browser start fetching a page while the worker starts up.
       await self.registration.navigationPreload?.enable();
       await self.clients.claim();
@@ -31,13 +27,8 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  if (request.method !== "GET") return;
-
-  if (request.mode === "navigate") {
+  if (event.request.mode === "navigate" && event.request.method === "GET") {
     event.respondWith(page(event));
-  } else if (isDigested(new URL(request.url))) {
-    event.respondWith(digested(event));
   }
 });
 
@@ -47,40 +38,6 @@ async function page(event) {
   } catch {
     return new Response(OFFLINE_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
-}
-
-function isDigested(url) {
-  return url.origin === self.location.origin && url.searchParams.get("vsn") === "d";
-}
-
-async function digested(event) {
-  const { request } = event;
-  // Some browsers refuse the cache, for example in private windows.
-  const cache = await caches.open(CACHE).catch(() => null);
-  const cached = await cache?.match(request).catch(() => undefined);
-  if (cached) return cached;
-
-  const response = await fetch(request);
-  // A digested name that Plug.Static doesn't serve reaches the router, which
-  // can answer with a page. That isn't the file, and pages are never stored.
-  const page = response.headers.get("content-type")?.startsWith("text/html");
-  if (cache && response.status === 200 && !page) {
-    event.waitUntil(keep(cache, request, response.clone()).catch(() => {}));
-  }
-  return response;
-}
-
-// Stores a digested file, dropping the versions of it from earlier deploys.
-async function keep(cache, request, response) {
-  const name = undigested(request.url);
-  const older = (await cache.keys()).filter((key) => undigested(key.url) === name);
-  await Promise.all(older.map((key) => cache.delete(key)));
-  await cache.put(request, response);
-}
-
-// Phoenix names a digested file "<name>-<32 hex digits>.<extension>".
-function undigested(url) {
-  return new URL(url).pathname.replace(/-[0-9a-f]{32}(\.[^/]*)$/, "$1");
 }
 
 const OFFLINE_PAGE = `<!DOCTYPE html>

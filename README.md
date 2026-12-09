@@ -44,7 +44,7 @@ The app is a progressive web app, so players can install it and run it in its ow
 - Chrome and Edge, on Android and desktop, offer to install it from the browser's menu or address bar.
 - On iPhone and iPad, open the app in Safari, tap **Share**, then **Add to Home Screen**.
 
-The installed app still needs an internet connection, because the game runs on the server. Without one, it shows an offline page that reloads once the connection is back. The service worker, `priv/static/sw.js`, describes what it stores.
+The installed app still needs an internet connection, because the game runs on the server. Without one, it shows an offline page that reloads once the connection is back. The service worker, `priv/static/sw.js`, stores nothing: pages always come from the server, and static files rely on the browser's HTTP cache.
 
 Voice chat works in the installed app as it does in a browser tab. iOS suspends home-screen apps in the background, though, so on iPhone and iPad voice chat stops while the app is in the background or the screen is locked. Game links also open in Safari there, rather than in the installed app.
 

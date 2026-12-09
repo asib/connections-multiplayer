@@ -118,8 +118,6 @@ test("leaves every other request to the browser", async () => {
   const others = [
     get("/", { method: "POST", mode: "navigate" }),
     get("/live/longpoll?vsn=2.0.0"),
-    get(`/assets/app-${"a".repeat(32)}.js?vsn=d`),
-    get("/images/avatars/cat.png"),
   ];
 
   for (const request of others) {

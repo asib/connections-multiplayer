@@ -1,9 +1,9 @@
 // The service worker for Connections Multiplayer, registered by app.js.
 //
-// It handles only page loads, and leaves every other request, such as the
-// LiveView websocket, voice chat, form posts and static files, to the
+// The worker handles only page loads, and leaves every other request, such
+// as the LiveView websocket, voice chat, form posts and static files, to the
 // browser. Pages always come from the network, and the worker stores
-// nothing, because each page carries its own CSRF token and LiveView
+// nothing, because each page carries a fresh CSRF token and LiveView
 // session. When the network can't be reached, the worker shows an offline
 // page instead of the browser's own error.
 //

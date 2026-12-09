@@ -39,7 +39,7 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
       <div class={[
         "w-full rounded-full transition-shadow duration-150",
         @colour,
-        "group-data-[speaking]:ring-4 group-data-[speaking]:ring-green-500 group-data-[speaking]:ring-offset-2"
+        "group-data-[speaking]:ring-[3px] group-data-[speaking]:ring-green-600 group-data-[speaking]:ring-offset-1"
       ]}>
         <%!-- Screen readers ignore a list item's own label, so the image's
         text says whether the player is in voice chat or speaking. --%>

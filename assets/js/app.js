@@ -75,6 +75,7 @@ class Tooltip {
   $parent;
   $tooltip;
   popperInstance;
+  shown = false;
 
   constructor($tooltip) {
     this.$tooltip = $tooltip;
@@ -121,8 +122,20 @@ class Tooltip {
   // The show method adds the data-show attribute to the tooltip element,
   //   which makes it visible (see CSS).
   show() {
+    this.shown = true;
     this.$tooltip.setAttribute('data-show', '');
     this.update();
+  }
+
+  // When LiveView patches the tooltip element, it removes the attributes the
+  //   server didn't render, data-show among them, so a showing tooltip would
+  //   vanish whenever its parent re-renders. This puts data-show back.
+  patched() {
+    if (this.shown) {
+      this.show();
+    } else {
+      this.update();
+    }
   }
 
   // Update the popper instance so the tooltip position is recalculated.
@@ -133,6 +146,7 @@ class Tooltip {
   // The hide method removes the data-show attribute from the tooltip element,
   //   which makes it invisible (see CSS).
   hide() {
+    this.shown = false;
     this.$tooltip.removeAttribute('data-show');
   }
 
@@ -149,7 +163,7 @@ Hooks.TooltipHook = {
     this.el.tooltip = new Tooltip(this.el);
   },
   updated() {
-    this.el.tooltip?.update();
+    this.el.tooltip?.patched();
   },
   destroyed() {
     this.el.tooltip?.destroy();

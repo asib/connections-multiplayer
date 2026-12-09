@@ -2,10 +2,12 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersHostLive do
   @moduledoc """
   Hosts `ConnectionsMultiplayerWeb.VoiceChatPlayers` in tests the way
   `PlayLive` does, without a game to load: it streams the game's online
-  users, and marks each one who is in voice chat or speaking.
+  users, and renders each one's avatar as the game page does.
   """
 
   use ConnectionsMultiplayerWeb, :live_view
+
+  import ConnectionsMultiplayerWeb.AvatarComponents
 
   alias ConnectionsMultiplayerWeb.Presence
   alias ConnectionsMultiplayerWeb.VoiceChatPlayers
@@ -24,14 +26,13 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersHostLive do
   def render(assigns) do
     ~H"""
     <ul id="online_users" phx-update="stream">
-      <li
-        :for={{dom_id, %{id: id}} <- @streams.presences}
+      <.online_user
+        :for={{dom_id, %{id: id, metas: [meta | _]}} <- @streams.presences}
         id={dom_id}
-        data-avatar-id={id}
-        data-in-voice-chat={Map.has_key?(@voice_chat_players, id)}
-        data-speaking={@voice_chat_players[id] == true}
-      >
-      </li>
+        player={id}
+        colour={meta.colour}
+        voice_chat_players={@voice_chat_players}
+      />
     </ul>
     """
   end

@@ -1,6 +1,8 @@
 defmodule ConnectionsMultiplayerWeb.PlayLive do
   use ConnectionsMultiplayerWeb, :live_view
 
+  import ConnectionsMultiplayerWeb.AvatarComponents
+
   alias ConnectionsMultiplayerWeb.Game
   alias ConnectionsMultiplayerWeb.GameRegistry
   alias ConnectionsMultiplayerWeb.Presence
@@ -268,12 +270,6 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
     end
   end
 
-  defp border_colour_from_bg_colour(nil), do: nil
-
-  defp border_colour_from_bg_colour(colour) do
-    String.replace_prefix(colour, "bg-", "border-")
-  end
-
   defp card_button_class(params) do
     [
       "rounded-md font-bold overflow-hidden",
@@ -298,24 +294,5 @@ defmodule ConnectionsMultiplayerWeb.PlayLive do
 
   defp hintable(cards) do
     !cards.ok? || is_nil(cards.result) || map_size(cards.result) > 4
-  end
-
-  defp avatar_label(id, voice_chat_players) do
-    status =
-      case voice_chat_players do
-        %{^id => true} -> ", speaking"
-        %{^id => false} -> ", in voice chat"
-        %{} -> ""
-      end
-
-    "Anonymous #{avatar_name(id)}#{status}"
-  end
-
-  defp avatar_name(nil), do: nil
-  defp avatar_name(""), do: nil
-
-  defp avatar_name(id) do
-    [name, _] = String.split(id, "-")
-    name
   end
 end

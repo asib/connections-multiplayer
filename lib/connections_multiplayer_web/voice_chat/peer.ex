@@ -28,9 +28,13 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   connection fails, or with `{:shutdown, :no_free_port}` when every UDP port
   it may use is taken. The owner should monitor the peer to find out.
 
-  ## Speaking
+  ## Listing and speaking
 
-  The peer tells the rest of the game when its player is speaking, through
+  Once the peer connection first reports `:connected`, the peer lists its
+  player in the game's voice chat with
+  `ConnectionsMultiplayerWeb.VoiceChat.list_player/2`, so that a player whose
+  connection never comes up is never shown as in voice chat. The peer then
+  tells the rest of the game when the player is speaking, through
   `ConnectionsMultiplayerWeb.VoiceChat.set_speaking/3`. Browsers measure how
   loud each audio packet is, and put the level in an RTP header extension
   (RFC 6464) that the peer asks for in its offers. Only a few loud packets in

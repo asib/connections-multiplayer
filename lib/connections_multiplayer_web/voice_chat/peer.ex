@@ -150,7 +150,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       # The id of the audio level header extension, from the first offer.
       audio_level_id: nil,
       speaking?: false,
-      # How many loud packets have arrived in a row, and when the last did.
+      # How many loud packets have arrived in a row, and when the last sound
+      # (@speaking_onset or more loud packets in a row) did.
       loud_packets: 0,
       loud_at: nil,
       speaking_hold: Keyword.get(opts, :speaking_hold, @speaking_hold)

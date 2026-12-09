@@ -25,6 +25,7 @@ import { createPopper } from '@popperjs/core';
 import gsap from "gsap";
 import textFit from "textfit";
 import { createVoiceChatHook } from "./voice_chat.js";
+import { setUpServiceWorker } from "./service_worker_setup.js";
 
 const confetti = require('canvas-confetti');
 
@@ -399,12 +400,10 @@ liveSocket.connect()
 window.liveSocket = liveSocket
 
 // Lets the app be installed and show an offline page. See priv/static/sw.js.
-// The root layout names the worker only in production (see config/prod.exs).
-const serviceWorker = document.querySelector('meta[name="service-worker"]')?.content;
-if (serviceWorker && "serviceWorker" in navigator) {
+if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register(serviceWorker).catch((error) => {
-      console.warn("Couldn't register the service worker", error);
+    setUpServiceWorker(document, navigator.serviceWorker).catch((error) => {
+      console.warn("Couldn't set up the service worker", error);
     });
   });
 }

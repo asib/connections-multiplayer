@@ -2,6 +2,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
   use ConnectionsMultiplayerWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  import ConnectionsMultiplayerWeb.Eventually
 
   alias ConnectionsMultiplayerWeb.Presence
   alias ConnectionsMultiplayerWeb.VoiceChat
@@ -156,19 +157,5 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
     view
     |> element(~s(li[data-avatar-id="#{player}"] [role="tooltip"]))
     |> render()
-  end
-
-  defp assert_eventually(fun, attempts_left \\ 100) do
-    cond do
-      fun.() ->
-        :ok
-
-      attempts_left > 0 ->
-        Process.sleep(20)
-        assert_eventually(fun, attempts_left - 1)
-
-      true ->
-        flunk("the condition never held")
-    end
   end
 end

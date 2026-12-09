@@ -2,6 +2,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
   use ConnectionsMultiplayerWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  import ConnectionsMultiplayerWeb.Eventually
 
   alias ConnectionsMultiplayerWeb.{VoiceChat, VoiceChatClient, VoiceChatHostLive}
   alias ExWebRTC.{ICECandidate, MediaStreamTrack, PeerConnection, SessionDescription}
@@ -52,7 +53,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
 
     relay_ice_until_connected(view, pc)
 
-    assert eventually(fn -> not (render(view) =~ "Connecting…") end)
+    assert_eventually(fn -> not (render(view) =~ "Connecting…") end)
   end
 
   test "keeps the peer's messages from the LiveView, and lets the rest through", %{view: view} do
@@ -191,20 +192,6 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
         :ok
     after
       @connect_timeout -> flunk("the browser's peer connection never connected")
-    end
-  end
-
-  defp eventually(fun, attempts_left \\ 100) do
-    cond do
-      fun.() ->
-        true
-
-      attempts_left == 0 ->
-        false
-
-      true ->
-        Process.sleep(50)
-        eventually(fun, attempts_left - 1)
     end
   end
 end

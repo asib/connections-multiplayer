@@ -1,6 +1,8 @@
 defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
   use ExUnit.Case, async: true
 
+  import ConnectionsMultiplayerWeb.Eventually
+
   alias ConnectionsMultiplayerWeb.VoiceChat
   alias ConnectionsMultiplayerWeb.VoiceChat.Peer
   alias ConnectionsMultiplayerWeb.VoiceChatClient
@@ -306,20 +308,6 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
   # A syllable's worth of loud packets.
   defp speak(speaker), do: for(_packet <- 1..5, do: hear(speaker, 20))
-
-  defp assert_eventually(fun, attempts_left \\ 100) do
-    cond do
-      fun.() ->
-        :ok
-
-      attempts_left > 0 ->
-        Process.sleep(20)
-        assert_eventually(fun, attempts_left - 1)
-
-      true ->
-        flunk("the condition never held")
-    end
-  end
 
   # Keeps the speaker talking for a while, so that a packet wrongly on its way
   # to the listener has time to arrive.

@@ -20,7 +20,7 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
 
 ## Voice chat
 
-**Join voice chat** on a game's page talks to everyone else in that game who has joined. While a player speaks, everyone on the game's page sees a green ring around their avatar, whether or not they have joined voice chat themselves.
+**Join voice chat** on a game's page talks to everyone else in that game who has joined. Everyone on the game's page, whether or not they have joined voice chat themselves, can see who has: those players' avatars carry a microphone badge, and while a player speaks, a green ring goes around their avatar.
 
 The server forwards the audio: each player's browser has a single WebRTC connection to the server, which receives the player's microphone and sends them everyone else's audio. Browsers only ever reach the server, so on networks that allow outgoing UDP they need no TURN server to get through their NATs. The server only takes WebRTC traffic over UDP, so players on networks that block UDP can't join voice chat. `ConnectionsMultiplayerWeb.VoiceChat.Peer` describes how it works.
 

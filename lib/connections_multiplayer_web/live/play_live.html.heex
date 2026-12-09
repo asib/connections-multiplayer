@@ -1,16 +1,22 @@
 <ul id="online_users" phx-update="stream" class="flex mb-4">
     <li :for={{dom_id, %{id: id, metas: [meta | _]}} <- @streams.presences} id={dom_id}
-        class="group size-12 sm:size-[4rem] mr-2"
-        aria-label={"Anonymous #{avatar_name(id)}#{if id in @speaking, do: ", speaking"}"} phx-hook="Avatar"
-        data-avatar-id={id} data-speaking={id in @speaking}>
+        class="group relative size-12 sm:size-[4rem] mr-2"
+        aria-label={avatar_label(id, @voice_chat_players)} phx-hook="Avatar"
+        data-avatar-id={id} data-in-voice-chat={Map.has_key?(@voice_chat_players, id)}
+        data-speaking={@voice_chat_players[id] == true}>
         <div class={["w-full rounded-full transition-shadow duration-150", meta.colour,
             "group-data-[speaking]:ring-4 group-data-[speaking]:ring-green-500 group-data-[speaking]:ring-offset-2"]}>
             <img src={"/images/avatars/#{avatar_name(id)}.png"} alt={"Anonymous #{avatar_name(id)}"}
                 class="p-3 sm:p-4 w-full" />
         </div>
+        <span :if={Map.has_key?(@voice_chat_players, id)} aria-hidden="true"
+            class="absolute -bottom-0.5 -right-0.5 flex size-5 sm:size-6 items-center justify-center rounded-full bg-white text-zinc-700 ring-1 ring-zinc-300">
+            <.icon name="hero-microphone-micro" class="size-3 sm:size-3.5" />
+        </span>
         <.tooltip id={"#{dom_id}-tooltip"} class={["px-4 py-2 font-medium text-black bg-card border-2 rounded-md",
             border_colour_from_bg_colour(meta.colour)]}>
             Anonymous {avatar_name(id)} {if(id == @avatar, do: "(You)")}
+            <span :if={Map.has_key?(@voice_chat_players, id)} class="block text-sm font-normal">In voice chat</span>
         </.tooltip>
 
     </li>

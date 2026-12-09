@@ -1,16 +1,16 @@
-defmodule ConnectionsMultiplayerWeb.SpeakingTest do
+defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
   use ConnectionsMultiplayerWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 
   alias ConnectionsMultiplayerWeb.Presence
-  alias ConnectionsMultiplayerWeb.SpeakingHostLive
   alias ConnectionsMultiplayerWeb.VoiceChat
+  alias ConnectionsMultiplayerWeb.VoiceChatPlayersHostLive
 
   setup do
     game_id = "game-#{System.unique_integer([:positive])}"
 
-    for player <- ["alice", "bob"] do
+    for player <- ["alice", "bob", "carol"] do
       {:ok, _ref} =
         Presence.track(self(), "game:#{game_id}:online_users", player, %{
           id: player,
@@ -21,40 +21,55 @@ defmodule ConnectionsMultiplayerWeb.SpeakingTest do
     %{game_id: game_id}
   end
 
-  test "marks a player while they speak, and only them", %{conn: conn, game_id: game_id} do
-    {:ok, view, _html} = live_isolated(conn, SpeakingHostLive, session: %{"game_id" => game_id})
-    alice = join_voice_chat(game_id, "alice")
-    _bob = join_voice_chat(game_id, "bob")
-
-    set_speaking(alice, true)
-    assert_eventually(fn -> speaking(view) == ["alice"] end)
-
-    set_speaking(alice, false)
-    assert_eventually(fn -> speaking(view) == [] end)
-  end
-
-  test "marks who is already speaking when the page opens", %{conn: conn, game_id: game_id} do
-    alice = join_voice_chat(game_id, "alice")
-    set_speaking(alice, true)
-
-    {:ok, view, _html} = live_isolated(conn, SpeakingHostLive, session: %{"game_id" => game_id})
-
-    assert speaking(view) == ["alice"]
-  end
-
-  test "stops marking a player who leaves voice chat mid-sentence", %{
+  test "marks the players in voice chat, and which of them are speaking", %{
     conn: conn,
     game_id: game_id
   } do
-    {:ok, view, _html} = live_isolated(conn, SpeakingHostLive, session: %{"game_id" => game_id})
+    {:ok, view, _html} = open(conn, game_id)
+    alice = join_voice_chat(game_id, "alice")
+    _bob = join_voice_chat(game_id, "bob")
+    assert_eventually(fn -> marked(view, "in-voice-chat") == ["alice", "bob"] end)
+    assert marked(view, "speaking") == []
+
+    set_speaking(alice, true)
+    assert_eventually(fn -> marked(view, "speaking") == ["alice"] end)
+
+    set_speaking(alice, false)
+    assert_eventually(fn -> marked(view, "speaking") == [] end)
+    assert marked(view, "in-voice-chat") == ["alice", "bob"]
+  end
+
+  test "marks who is in voice chat, and speaking, when the page opens", %{
+    conn: conn,
+    game_id: game_id
+  } do
+    alice = join_voice_chat(game_id, "alice")
+    _bob = join_voice_chat(game_id, "bob")
+    set_speaking(alice, true)
+
+    {:ok, view, _html} = open(conn, game_id)
+
+    assert marked(view, "in-voice-chat") == ["alice", "bob"]
+    assert marked(view, "speaking") == ["alice"]
+  end
+
+  test "stops marking a player who leaves voice chat, even mid-sentence", %{
+    conn: conn,
+    game_id: game_id
+  } do
+    {:ok, view, _html} = open(conn, game_id)
     alice = join_voice_chat(game_id, "alice")
     set_speaking(alice, true)
-    assert_eventually(fn -> speaking(view) == ["alice"] end)
+    assert_eventually(fn -> marked(view, "speaking") == ["alice"] end)
 
     Process.exit(alice, :kill)
 
-    assert_eventually(fn -> speaking(view) == [] end)
+    assert_eventually(fn -> marked(view, "in-voice-chat") == [] end)
+    assert marked(view, "speaking") == []
   end
+
+  defp open(conn, game_id),
+    do: live_isolated(conn, VoiceChatPlayersHostLive, session: %{"game_id" => game_id})
 
   # Stands in for a player's voice chat peer, which lists the player in the
   # voice chat and says when they speak.
@@ -87,12 +102,14 @@ defmodule ConnectionsMultiplayerWeb.SpeakingTest do
     assert_receive :set
   end
 
-  defp speaking(view) do
+  # The players whose avatars have the data attribute `data-<mark>`.
+  defp marked(view, mark) do
     view
     |> render()
     |> Floki.parse_fragment!()
-    |> Floki.find("li[data-speaking]")
+    |> Floki.find("li[data-#{mark}]")
     |> Floki.attribute("data-avatar-id")
+    |> Enum.sort()
   end
 
   defp assert_eventually(fun, attempts_left \\ 100) do

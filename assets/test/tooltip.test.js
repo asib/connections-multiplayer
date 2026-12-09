@@ -51,8 +51,9 @@ function mountTooltip() {
   return { hook, parent, el };
 }
 
-// What LiveView does to a tooltip element when its parent re-renders: it
-// removes the attributes the server didn't render, then calls updated().
+// What LiveView does to a tooltip element when the element's parent
+// re-renders: LiveView removes the attributes the server didn't render, then
+// calls updated().
 function patch({ hook, el }) {
   el.removeAttribute("data-show");
   hook.updated();

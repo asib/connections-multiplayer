@@ -33,7 +33,6 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
       class="group relative size-12 sm:size-[4rem] mr-2"
       phx-hook="Avatar"
       data-avatar-id={@player}
-      data-in-voice-chat={@in_voice_chat}
       data-speaking={@speaking}
     >
       <div class={[

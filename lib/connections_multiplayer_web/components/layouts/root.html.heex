@@ -5,6 +5,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="csrf-token" content={get_csrf_token()} />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-title" content="Connections" />
+  <%!-- Not ~p: in production, ~p would link the digested copy
+  "/manifest-<digest>.webmanifest", which static_paths doesn't match. --%>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta :if={service_worker?()} name="service-worker" content="/sw.js" />
+  <link rel="apple-touch-icon" href={~p"/images/icons/apple-touch-icon.png"} />
   <.live_title default="Connections · Multiplayer">
     {assigns[:page_title]}
   </.live_title>

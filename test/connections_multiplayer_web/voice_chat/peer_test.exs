@@ -83,6 +83,19 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
       assert VoiceChat.players(game_id)["alice"] == false
     end
 
+    test "stops even while the microphone clicks now and then", %{game_id: game_id} do
+      alice = speaker(game_id, "alice", speaking_hold: 200)
+      speak(alice)
+
+      for _click <- 1..20 do
+        hear(alice, 10)
+        hear(alice, 127)
+        Process.sleep(50)
+      end
+
+      assert VoiceChat.players(game_id)["alice"] == false
+    end
+
     test "keeps speaking through the pauses between words", %{game_id: game_id} do
       alice = speaker(game_id, "alice", speaking_hold: 300)
       :ok = VoiceChat.subscribe_players(game_id)

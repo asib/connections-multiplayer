@@ -33,12 +33,12 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   The peer tells the rest of the game when its player is speaking, through
   `ConnectionsMultiplayerWeb.VoiceChat.set_speaking/3`. Browsers measure how
   loud each audio packet is, and put the level in an RTP header extension
-  (RFC 6464) that the peer asks for in its offers. The player starts speaking
-  after a few loud packets in a row, so that a click or a knock near the
-  microphone doesn't count. The player stops speaking once the microphone has
-  been quiet for the `:speaking_hold` option's time, so that the pauses
-  between words don't count either. A muted browser sends silence, or nothing
-  at all, so a muted player is never speaking.
+  (RFC 6464) that the peer asks for in its offers. Only a few loud packets in
+  a row count as sound, so that a click, a knock or a keystroke near the
+  microphone doesn't. The player starts speaking at the first sound, and
+  stops once there has been no sound for the `:speaking_hold` option's time,
+  so that the pauses between words don't count either. A muted browser sends
+  silence, or nothing at all, so a muted player is never speaking.
   """
 
   use GenServer, restart: :temporary
@@ -328,9 +328,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       state = %{state | loud_packets: state.loud_packets + 1}
 
       cond do
+        state.loud_packets < @speaking_onset -> state
         state.speaking? -> %{state | loud_at: System.monotonic_time(:millisecond)}
-        state.loud_packets >= @speaking_onset -> start_speaking(state)
-        true -> state
+        true -> start_speaking(state)
       end
     else
       %{state | loud_packets: 0}

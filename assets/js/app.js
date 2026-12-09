@@ -127,9 +127,9 @@ class Tooltip {
     this.update();
   }
 
-  // When LiveView patches the tooltip element, it removes the attributes the
-  //   server didn't render, data-show among them, so a showing tooltip would
-  //   vanish whenever its parent re-renders. This puts data-show back.
+  // Patching the tooltip element, LiveView removes the attributes the server
+  //   didn't render, data-show among them, so a showing tooltip would vanish
+  //   whenever the tooltip's parent re-renders. patched() puts data-show back.
   patched() {
     if (this.shown) {
       this.show();

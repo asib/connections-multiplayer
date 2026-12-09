@@ -274,8 +274,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
 
   # ExWebRTC's PeerConnection.send_rtp/3 replaces a packet's header extensions
   # with its own, so a client can't send audio levels the way browsers do.
-  # Instead, these tests hand the peer packets the way its peer connection
-  # does, with the audio level extension at the id the peer's offer gave it.
+  # Instead, these tests hand the peer packets the way the peer's
+  # PeerConnection does, with the audio level extension at the id from the
+  # peer's offer.
   defp speaker(game_id, player, peer_opts \\ []) do
     client = connect(game_id, player, peer_opts)
     assert_received {:client_offer, ^client, sdp}

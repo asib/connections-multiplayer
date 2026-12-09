@@ -16,7 +16,7 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
   attr :you, :boolean, default: false, doc: "whether the player is the one viewing the page"
 
   attr :voice_chat_players, :map,
-    default: %{},
+    required: true,
     doc:
       "the players in the game's voice chat, as `ConnectionsMultiplayerWeb.VoiceChatPlayers` keeps them"
 

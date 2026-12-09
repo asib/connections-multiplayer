@@ -14,9 +14,10 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat do
 
   Once a player's connection is up, the player's peer also lists the player
   in the game's voice chat with `ConnectionsMultiplayerWeb.Presence`, along
-  with whether the player is speaking. `players/1` reads that list, and `subscribe_players/1` tells a
-  process when it changes. Presence drops a peer's entry when the peer exits,
-  however it exits, so a player never stays listed, or speaking, after leaving.
+  with whether the player is speaking. `players/1` reads that list, and
+  `subscribe_players/1` tells a process when it changes. Presence drops a
+  peer's entry when the peer exits, however it exits, so a player never stays
+  listed, or speaking, after leaving.
 
   Like the games themselves, which live in `ConnectionsMultiplayerWeb.GameRegistry`,
   a voice chat lives on a single node, so all of this stays local to the node.

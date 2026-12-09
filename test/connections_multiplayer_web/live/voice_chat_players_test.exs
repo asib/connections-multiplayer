@@ -68,6 +68,21 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
     assert marked(view, "speaking") == []
   end
 
+  # As after a reconnect, when a player's voice chat can rejoin before the
+  # player is back online.
+  test "leaves out players in voice chat who aren't online", %{conn: conn, game_id: game_id} do
+    {:ok, view, _html} = open(conn, game_id)
+    dave = join_voice_chat(game_id, "dave")
+    set_speaking(dave, true)
+
+    # The page lists the voice chat again for each change, so once it shows
+    # alice, it has seen dave too.
+    _alice = join_voice_chat(game_id, "alice")
+
+    assert_eventually(fn -> marked(view, "in-voice-chat") == ["alice"] end)
+    assert marked(view, "speaking") == []
+  end
+
   defp open(conn, game_id),
     do: live_isolated(conn, VoiceChatPlayersHostLive, session: %{"game_id" => game_id})
 

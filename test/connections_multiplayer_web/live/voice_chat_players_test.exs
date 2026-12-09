@@ -102,7 +102,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
 
     peer =
       spawn_link(fn ->
-        VoiceChat.join(game_id, player)
+        :ok = VoiceChat.list_player(game_id, player)
         send(test, :joined)
 
         loop = fn loop ->

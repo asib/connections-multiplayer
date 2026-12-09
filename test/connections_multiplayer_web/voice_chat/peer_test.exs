@@ -51,9 +51,18 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
   end
 
   describe "speaking" do
-    test "lists the player in voice chat, not speaking, until they leave", %{game_id: game_id} do
+    test "lists the player in voice chat, not speaking, once connected, until they leave", %{
+      game_id: game_id
+    } do
       {:ok, alice} = Peer.start(game_id, "alice")
       assert_receive {:voice_chat, ^alice, {:offer, _offer}}
+      assert VoiceChat.players(game_id) == %{}
+
+      connection_up(alice)
+      assert VoiceChat.players(game_id) == %{"alice" => false}
+
+      # As when the connection drops and comes back.
+      connection_up(alice)
       assert VoiceChat.players(game_id) == %{"alice" => false}
 
       :ok = Peer.leave(alice)
@@ -283,10 +292,19 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.PeerTest do
   defp speaker(game_id, player, peer_opts \\ []) do
     {:ok, peer} = Peer.start(game_id, player, peer_opts)
     assert_receive {:voice_chat, ^peer, {:offer, %{"sdp" => sdp}}}
+    connection_up(peer)
     [_line, id] = Regex.run(~r{^a=extmap:(\d+) urn:ietf:params:rtp-hdrext:ssrc-audio-level}m, sdp)
 
     %{pc: pc, mic_track_id: track_id} = :sys.get_state(peer)
     %{peer: peer, pc: pc, track_id: track_id, level_id: String.to_integer(id)}
+  end
+
+  # Tells the peer that the peer's connection is up, as the peer's
+  # PeerConnection does, and waits for the peer to handle the news.
+  defp connection_up(peer) do
+    %{pc: pc} = :sys.get_state(peer)
+    send(peer, {:ex_webrtc, pc, {:connection_state_change, :connected}})
+    :sys.get_state(peer)
   end
 
   # Gives the speaker's peer a packet with the audio level `level`, or with no

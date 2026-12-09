@@ -149,6 +149,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
       others: %{},
       # The id of the audio level header extension, from the first offer.
       audio_level_id: nil,
+      # Whether the peer has listed its player in the voice chat, which it
+      # does once the connection first comes up.
+      listed?: false,
       speaking?: false,
       # How many loud packets have arrived in a row, and when the last sound
       # (@speaking_onset or more loud packets in a row) did.
@@ -176,7 +179,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
     {:ok, mic} = PeerConnection.add_transceiver(pc, :audio, direction: :recvonly)
     state = %{state | pc: pc, mic_transceiver_id: mic.id, mic_track_id: mic.receiver.track.id}
 
-    others = VoiceChat.join(state.game_id, state.player)
+    others = VoiceChat.join(state.game_id)
     {:noreply, Enum.reduce(others, state, &add_other(&2, &1))}
   end
 
@@ -314,6 +317,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
     notify(state, {:connection_state, conn_state})
 
     case conn_state do
+      :connected -> {:noreply, list_player(state)}
       :failed -> {:stop, {:shutdown, :connection_failed}, state}
       :closed -> {:stop, {:shutdown, :connection_closed}, state}
       _other -> {:noreply, state}
@@ -321,6 +325,17 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat.Peer do
   end
 
   defp handle_peer_connection_message(_message, state), do: {:noreply, state}
+
+  # Until the connection is up, the player can't hear or be heard, so the
+  # player isn't listed in the voice chat. No audio arrives before then
+  # either, so the player can't start speaking unlisted. A connection can
+  # come back up after dropping, which mustn't list the player twice.
+  defp list_player(%{listed?: true} = state), do: state
+
+  defp list_player(state) do
+    :ok = VoiceChat.list_player(state.game_id, state.player)
+    %{state | listed?: true}
+  end
 
   ## Speaking
 

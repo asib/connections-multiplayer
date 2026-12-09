@@ -35,13 +35,15 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     })
 
     assert [_peer] = VoiceChat.peers(game_id)
-    assert VoiceChat.players(game_id) == %{"Duck-1" => false}
     assert html =~ "Connecting…"
     assert html =~ ~s(data-voice-chat-action="leave")
     assert html =~ ~s(data-voice-chat-action="mute")
   end
 
-  test "connects the browser to its peer", %{view: view} do
+  test "connects the browser to its peer, and then lists the player in voice chat", %{
+    view: view,
+    game_id: game_id
+  } do
     render_hook(view, "join", %{"session" => "s1"})
     assert_push_event(view, "voice-chat:offer", %{session: "s1", offer: offer})
 
@@ -54,6 +56,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     relay_ice_until_connected(view, pc)
 
     assert_eventually(fn -> not (render(view) =~ "Connecting…") end)
+    assert_eventually(fn -> VoiceChat.players(game_id) == %{"Duck-1" => false} end)
   end
 
   test "keeps the peer's messages from the LiveView, and lets the rest through", %{view: view} do

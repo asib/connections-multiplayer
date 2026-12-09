@@ -12,7 +12,11 @@ function fakeServiceWorkers(registrations = []) {
 }
 
 const registration = () => ({ unregister: mock.fn(async () => true) });
-const page = (meta) => ({ querySelector: () => meta });
+// A page whose service-worker meta tag is meta, or which has none when meta is
+// null. The root layout renders the tag only in production.
+const page = (meta) => ({
+  querySelector: (selector) => (selector === 'meta[name="service-worker"]' ? meta : null),
+});
 
 test("registers the worker the layout names", async () => {
   const serviceWorkers = fakeServiceWorkers();

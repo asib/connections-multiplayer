@@ -10,7 +10,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
 
   setup %{conn: conn} do
     game_id = "game-#{System.unique_integer([:positive])}"
-    session = %{"game_id" => game_id, "test" => self()}
+    session = %{"game_id" => game_id, "player" => "Duck-1", "test" => self()}
     {:ok, view, html} = live_isolated(conn, VoiceChatHostLive, session: session)
 
     # Send hook events to the component, as the hook's pushEventTo(this.el) does.
@@ -22,7 +22,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     refute html =~ ~s(data-voice-chat-action="mute")
   end
 
-  test "joining starts a peer and relays its offer, tagged with the session", %{
+  test "joining starts a peer for the player and relays its offer, tagged with the session", %{
     view: view,
     game_id: game_id
   } do
@@ -34,6 +34,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatComponentTest do
     })
 
     assert [_peer] = VoiceChat.peers(game_id)
+    assert VoiceChat.players(game_id) == %{"Duck-1" => false}
     assert html =~ "Connecting…"
     assert html =~ ~s(data-voice-chat-action="leave")
     assert html =~ ~s(data-voice-chat-action="mute")

@@ -12,12 +12,19 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat do
 
   Peers watch each other with monitors to find out when one leaves.
 
+  Each peer also lists its player in the game's voice chat with
+  `ConnectionsMultiplayerWeb.Presence`, along with whether the player is
+  speaking. `players/1` reads that list, and `subscribe_players/1` tells a
+  process when it changes. Presence drops a peer's entry when the peer exits,
+  however it exits, so a player never stays listed, or speaking, after leaving.
+
   Like the games themselves, which live in `ConnectionsMultiplayerWeb.GameRegistry`,
   a voice chat lives on a single node, so all of this stays local to the node.
   """
 
   use Supervisor
 
+  alias ConnectionsMultiplayerWeb.Presence
   alias Phoenix.PubSub
 
   @pubsub ConnectionsMultiplayer.PubSub
@@ -37,19 +44,23 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat do
   end
 
   @doc """
-  Adds the calling peer to the voice chat of `game_id`.
+  Adds the calling peer, for `player`, to the voice chat of `game_id`.
 
-  Subscribes the caller to the game's topic, tells the peers already in the
-  voice chat about it, and returns their pids.
+  Subscribes the caller to the game's topic, lists the player as not speaking,
+  tells the peers already in the voice chat about the caller, and returns
+  their pids.
 
   The caller subscribes and registers before it looks up the others. So when
   two peers join at the same time, each either finds the other in the registry
   or hears the other's `:voice_chat_joined` message, and may get both.
   """
-  @spec join(String.t()) :: [pid()]
-  def join(game_id) do
+  @spec join(String.t(), String.t()) :: [pid()]
+  def join(game_id, player) do
     :ok = PubSub.subscribe(@pubsub, topic(game_id))
     {:ok, _owner} = Registry.register(__MODULE__.Registry, game_id, nil)
+
+    {:ok, _ref} =
+      Presence.track(self(), players_topic(game_id), player, player_meta(player, false))
 
     :ok =
       PubSub.local_broadcast_from(@pubsub, self(), topic(game_id), {:voice_chat_joined, self()})
@@ -79,6 +90,47 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat do
   end
 
   @doc """
+  Says whether the calling peer's player, in the voice chat of `game_id`, is
+  speaking.
+  """
+  @spec set_speaking(String.t(), String.t(), boolean()) :: :ok
+  def set_speaking(game_id, player, speaking?) do
+    {:ok, _ref} =
+      Presence.update(self(), players_topic(game_id), player, player_meta(player, speaking?))
+
+    :ok
+  end
+
+  @doc """
+  Returns the players in the voice chat of `game_id`, each with whether they
+  are speaking.
+
+  A player in voice chat from more than one tab is speaking when any of the
+  tabs is.
+  """
+  @spec players(String.t()) :: %{String.t() => boolean()}
+  def players(game_id) do
+    for {player, %{metas: metas}} <- Presence.list(players_topic(game_id)), into: %{} do
+      {player, Enum.any?(metas, & &1.speaking?)}
+    end
+  end
+
+  @doc """
+  Subscribes the caller to changes in `players(game_id)`.
+
+  Each change arrives as a `%Phoenix.Socket.Broadcast{event: "presence_diff"}`
+  message, whose `topic` is `players_topic(game_id)`.
+  """
+  @spec subscribe_players(String.t()) :: :ok | {:error, term()}
+  def subscribe_players(game_id), do: PubSub.subscribe(@pubsub, players_topic(game_id))
+
+  @doc """
+  The topic of the presence list of players in the voice chat of `game_id`.
+  """
+  @spec players_topic(String.t()) :: String.t()
+  def players_topic(game_id), do: "voice_chat_players:#{game_id}"
+
+  @doc """
   Returns the options each peer starts its `ExWebRTC.PeerConnection` with.
 
   They come from the `:voice_chat` key of the `:connections_multiplayer`
@@ -93,4 +145,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat do
   end
 
   defp topic(game_id), do: "voice_chat:#{game_id}"
+
+  # ConnectionsMultiplayerWeb.Presence.fetch/2 needs each meta's id.
+  defp player_meta(player, speaking?), do: %{id: player, speaking?: speaking?}
 end

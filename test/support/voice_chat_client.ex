@@ -23,7 +23,13 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatClient do
   @doc "The ICE IP filter tests use, set in `config/test.exs`."
   def ipv4?(ip), do: tuple_size(ip) == 4
 
-  def start_link(game_id), do: GenServer.start_link(__MODULE__, {game_id, self()})
+  @doc """
+  Starts a client for `player` in the voice chat of `game_id`.
+
+  `peer_opts` go to `ConnectionsMultiplayerWeb.VoiceChat.Peer.start/3`.
+  """
+  def start_link(game_id, player \\ "player", peer_opts \\ []),
+    do: GenServer.start_link(__MODULE__, {game_id, player, peer_opts, self()})
 
   @doc "Returns the client's peer."
   def peer(client), do: GenServer.call(client, :peer)
@@ -32,9 +38,9 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatClient do
   def send_audio(client, payload), do: GenServer.cast(client, {:send_audio, payload})
 
   @impl true
-  def init({game_id, test}) do
+  def init({game_id, player, peer_opts, test}) do
     {:ok, pc} = PeerConnection.start_link(ice_servers: [], ice_ip_filter: &ipv4?/1)
-    {:ok, peer} = Peer.start(game_id, owner: self())
+    {:ok, peer} = Peer.start(game_id, player, [owner: self()] ++ peer_opts)
     Process.monitor(peer)
 
     mic = MediaStreamTrack.new(:audio, [MediaStreamTrack.generate_stream_id()])

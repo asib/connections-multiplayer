@@ -62,7 +62,7 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
     set_speaking(alice, true)
     assert_eventually(fn -> marked(view, "speaking") == ["alice"] end)
 
-    Process.exit(alice, :kill)
+    send(alice, :leave)
 
     assert_eventually(fn -> marked(view, "in-voice-chat") == [] end)
     assert marked(view, "speaking") == []
@@ -87,25 +87,29 @@ defmodule ConnectionsMultiplayerWeb.VoiceChatPlayersTest do
     do: live_isolated(conn, VoiceChatPlayersHostLive, session: %{"game_id" => game_id})
 
   # Stands in for a player's voice chat peer, which lists the player in the
-  # voice chat and says when they speak.
+  # voice chat, says when they speak, and leaves by exiting. Linked, the
+  # stand-in exits with the test.
   defp join_voice_chat(game_id, player) do
     test = self()
 
     peer =
-      spawn(fn ->
+      spawn_link(fn ->
         VoiceChat.join(game_id, player)
         send(test, :joined)
 
-        receive_forever = fn receive_forever ->
+        loop = fn loop ->
           receive do
             {:speaking, speaking?} ->
               VoiceChat.set_speaking(game_id, player, speaking?)
               send(test, :set)
-              receive_forever.(receive_forever)
+              loop.(loop)
+
+            :leave ->
+              :ok
           end
         end
 
-        receive_forever.(receive_forever)
+        loop.(loop)
       end)
 
     assert_receive :joined

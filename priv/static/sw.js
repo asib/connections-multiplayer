@@ -46,7 +46,7 @@ const OFFLINE_PAGE = `<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>Offline · Connections · Multiplayer</title>
+  <title>Can't connect · Connections · Multiplayer</title>
   <style>
     body {
       margin: 0;
@@ -89,10 +89,22 @@ const OFFLINE_PAGE = `<!DOCTYPE html>
       <rect x="2.3" y="6.3" fill="#BC70C4" width="11.4" height="3.2"/>
       <path fill="#BC70C4" d="M9.6,2.3v3.2H2.3V3.5c0-0.7,0.6-1.3,1.3-1.3H9.6z"/>
     </svg>
-    <h1>You're offline</h1>
-    <p>Connections Multiplayer needs an internet connection. This page will reload when you're back online.</p>
+    <h1>Can't connect</h1>
+    <p>Connections Multiplayer can't reach its server. Check your internet connection. This page will reload as soon as the server answers.</p>
     <button type="button" onclick="location.reload()">Try again</button>
   </main>
-  <script>addEventListener("online", () => location.reload());</script>
+  <script>
+    // Reloads once the server answers. The "online" event alone isn't
+    // enough: a device on weak signal or without working DNS already counts
+    // as online, so the event never fires.
+    async function retry() {
+      try {
+        const response = await fetch("/", { method: "HEAD", cache: "no-store" });
+        if (response.ok) location.reload();
+      } catch {}
+    }
+    setInterval(retry, 5000);
+    addEventListener("online", retry);
+  </script>
 </body>
 </html>`;

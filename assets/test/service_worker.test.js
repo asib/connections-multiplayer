@@ -49,8 +49,36 @@ test("shows an offline page when a page can't load, whether or not the browser p
     const response = await worker.handle(page("/a-game"), { preloadResponse });
 
     assert.match(response.headers.get("content-type"), /^text\/html/);
-    assert.match(await response.text(), /You're offline/);
+    assert.match(await response.text(), /<h1>Can't connect<\/h1>/);
   }
+});
+
+test("the offline page reloads once the server answers, and not before", async () => {
+  const html = await (await startWorker({ fetch: offline }).handle(page("/a-game"))).text();
+  const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+
+  const answers = [
+    offline,
+    // What Fly's proxy sends while the app is down.
+    async () => new Response(null, { status: 502 }),
+    async () => new Response(null, { status: 200 }),
+  ];
+  const listeners = {};
+  const reload = mock.fn();
+  let tick;
+  vm.runInNewContext(script, {
+    fetch: () => answers.shift()(),
+    location: { reload },
+    setInterval: (callback) => (tick = callback),
+    addEventListener: (type, listener) => (listeners[type] = listener),
+  });
+
+  await tick();
+  await tick();
+  assert.equal(reload.mock.callCount(), 0);
+
+  await listeners.online();
+  assert.equal(reload.mock.callCount(), 1);
 });
 
 test("passes pages through from the network", async () => {

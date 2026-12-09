@@ -37,6 +37,17 @@ UDP to the dedicated address can reach any of an app's machines, not necessarily
 
 Browsers only allow the microphone on `localhost` or over HTTPS, so to try voice chat from a phone in development, use `https://<your computer's LAN address>:4001` (see below).
 
+## Installing the app
+
+The app is a progressive web app, so players can install it and run it in its own window:
+
+- Chrome and Edge, on Android and desktop, offer to install it from the browser's menu or address bar.
+- On iPhone and iPad, open the app in Safari, tap **Share**, then **Add to Home Screen**.
+
+The installed app still needs an internet connection, because the game runs on the server. When it can't reach the server, or the server is down or restarting, it shows a "Can't connect" page, which reloads as soon as the server answers. The service worker, `priv/static/sw.js`, stores nothing: pages always come from the server, and static files rely on the browser's HTTP cache.
+
+Voice chat works in the installed app as it does in a browser tab. iOS suspends home-screen apps in the background, though, so on iPhone and iPad voice chat stops while the app is in the background or the screen is locked. Game links also open in Safari there, rather than in the installed app.
+
 ## Starting the server
 
   * Run `mix setup` to install and setup dependencies
@@ -47,4 +58,4 @@ Now you can visit [`localhost:4000`](http://localhost:4000) or [`https://localho
 ## Running the tests
 
   * Run `mix test` for the server's tests
-  * Run `npm test --prefix assets` for the voice chat hook's tests, which need Node.js 22.12 or later
+  * Run `npm test --prefix assets` for the voice chat hook's and the service worker's tests, which need Node.js 22.12 or later

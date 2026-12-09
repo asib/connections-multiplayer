@@ -8,6 +8,12 @@ import Config
 config :connections_multiplayer, ConnectionsMultiplayerWeb.Endpoint,
   cache_static_manifest: "priv/static/cache_manifest.json"
 
+# Pages register the service worker, priv/static/sw.js, only in production.
+# A worker registered in development would control localhost:4000 for every
+# app served there later, showing this app's offline page whenever one is
+# down.
+config :connections_multiplayer, :service_worker, true
+
 # Do not print debug messages in production
 config :logger, level: :info
 

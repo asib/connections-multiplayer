@@ -25,6 +25,7 @@ import { createPopper } from '@popperjs/core';
 import gsap from "gsap";
 import textFit from "textfit";
 import { createVoiceChatHook } from "./voice_chat.js";
+import { setUpServiceWorker } from "./service_worker_setup.js";
 
 const confetti = require('canvas-confetti');
 
@@ -397,3 +398,12 @@ liveSocket.connect()
 // >> liveSocket.enableLatencySim(1000)  // enabled for duration of browser session
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
+
+// Lets the app be installed and show an offline page. See priv/static/sw.js.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    setUpServiceWorker(document, navigator.serviceWorker).catch((error) => {
+      console.warn("Couldn't set up the service worker", error);
+    });
+  });
+}

@@ -59,7 +59,7 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
       <.tooltip
         id={"#{@id}-tooltip"}
         class={[
-          "px-4 py-2 font-medium text-black bg-card border-2 rounded-md",
+          "w-max px-4 py-2 font-medium text-black bg-card border-2 rounded-md",
           border_colour_from_bg_colour(@colour)
         ]}
       >

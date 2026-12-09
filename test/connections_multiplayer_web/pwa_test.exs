@@ -18,7 +18,8 @@ defmodule ConnectionsMultiplayerWeb.PwaTest do
     assert "512x512" in sizes
 
     [touch_icon_path] = Floki.attribute(page, ~s(link[rel="apple-touch-icon"]), "href")
-    assert png_size(conn, touch_icon_path)
+    # The size iPhones use for home screen icons.
+    assert png_size(conn, touch_icon_path) == "180x180"
   end
 
   test "the service worker is served from the root, so that it controls every page",

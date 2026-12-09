@@ -61,7 +61,10 @@ async function digested(event) {
   if (cached) return cached;
 
   const response = await fetch(request);
-  if (cache && response.status === 200) {
+  // A digested name that Plug.Static doesn't serve reaches the router, which
+  // can answer with a page. That isn't the file, and pages are never stored.
+  const page = response.headers.get("content-type")?.startsWith("text/html");
+  if (cache && response.status === 200 && !page) {
     event.waitUntil(keep(cache, request, response.clone()).catch(() => {}));
   }
   return response;

@@ -156,11 +156,19 @@ test("keeps only the newest version of each digested file", async () => {
   ]);
 });
 
-test("doesn't keep a digested file the server failed to send", async () => {
-  const worker = startWorker({ fetch: async () => new Response("", { status: 404 }) });
+test("doesn't keep what the server sends in place of a digested file", async () => {
+  const instead = [
+    new Response("", { status: 404 }),
+    // What the "/:game_id" route sends for a top-level file Plug.Static doesn't serve.
+    new Response("<!DOCTYPE html>", { headers: { "content-type": "text/html; charset=utf-8" } }),
+  ];
 
-  assert.equal((await worker.handle(digested("app", "a", "js"))).status, 404);
-  assert.deepEqual(await worker.cachedUrls(), []);
+  for (const response of instead) {
+    const worker = startWorker({ fetch: async () => response });
+
+    assert.equal(await worker.handle(digested("manifest", "a", "webmanifest")), response);
+    assert.deepEqual(await worker.cachedUrls(), []);
+  }
 });
 
 test("fetches digested files when the browser refuses the cache", async () => {

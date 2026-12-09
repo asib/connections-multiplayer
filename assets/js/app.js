@@ -399,9 +399,11 @@ liveSocket.connect()
 window.liveSocket = liveSocket
 
 // Lets the app be installed and show an offline page. See priv/static/sw.js.
-if ("serviceWorker" in navigator) {
+// The root layout names the worker only in production (see config/prod.exs).
+const serviceWorker = document.querySelector('meta[name="service-worker"]')?.content;
+if (serviceWorker && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch((error) => {
+    navigator.serviceWorker.register(serviceWorker).catch((error) => {
       console.warn("Couldn't register the service worker", error);
     });
   });

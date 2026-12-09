@@ -10,6 +10,7 @@
   <%!-- Not ~p: in production, ~p would link the digested copy
   "/manifest-<digest>.webmanifest", which static_paths doesn't match. --%>
   <link rel="manifest" href="/manifest.webmanifest" />
+  <meta :if={service_worker?()} name="service-worker" content="/sw.js" />
   <link rel="apple-touch-icon" href={~p"/images/icons/apple-touch-icon.png"} />
   <.live_title default="Connections · Multiplayer">
     {assigns[:page_title]}

@@ -11,4 +11,9 @@ defmodule ConnectionsMultiplayerWeb.Layouts do
   use ConnectionsMultiplayerWeb, :html
 
   embed_templates "layouts/*"
+
+  @service_worker? Application.compile_env(:connections_multiplayer, :service_worker, false)
+
+  # Whether the root layout names the service worker for app.js to register.
+  defp service_worker?, do: @service_worker?
 end

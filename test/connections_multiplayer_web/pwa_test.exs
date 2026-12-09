@@ -21,6 +21,16 @@ defmodule ConnectionsMultiplayerWeb.PwaTest do
     assert png_size(conn, touch_icon_path)
   end
 
+  test "the service worker is served from the root, so that it controls every page",
+       %{conn: conn} do
+    conn = get(conn, "/sw.js")
+
+    assert response(conn, 200)
+    # Browsers refuse to register a service worker served as anything else.
+    assert [content_type] = get_resp_header(conn, "content-type")
+    assert content_type =~ "javascript"
+  end
+
   defp png_size(conn, path) do
     <<0x89, "PNG\r\n", 0x1A, "\n", _length::32, "IHDR", width::32, height::32, _rest::binary>> =
       conn |> get(path) |> response(200)

@@ -20,7 +20,7 @@ defmodule ConnectionsMultiplayerWeb do
   # Every file at the top level of priv/static must be listed here, or the
   # router's "/:game_id" route treats its name as a game.
   def static_paths,
-    do: ~w(assets fonts images avatars favicon.ico robots.txt manifest.webmanifest)
+    do: ~w(assets fonts images avatars favicon.ico robots.txt manifest.webmanifest sw.js)
 
   def router do
     quote do

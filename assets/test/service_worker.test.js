@@ -53,6 +53,23 @@ test("shows an offline page when a page can't load, whether or not the browser p
   }
 });
 
+test("shows the offline page when Fly's proxy answers in place of the app, but passes the app's own errors through", async () => {
+  for (const status of [502, 503, 504]) {
+    const worker = startWorker({ fetch: async () => new Response("", { status }) });
+    const response = await worker.handle(page("/a-game"));
+
+    assert.match(await response.text(), /<h1>Can't connect<\/h1>/, `for a ${status}`);
+  }
+
+  const preloaded = await startWorker().handle(page("/a-game"), {
+    preloadResponse: Promise.resolve(new Response("", { status: 503 })),
+  });
+  assert.match(await preloaded.text(), /<h1>Can't connect<\/h1>/);
+
+  const appError = new Response("Internal Server Error", { status: 500 });
+  assert.equal(await startWorker({ fetch: async () => appError }).handle(page("/a-game")), appError);
+});
+
 test("the offline page reloads once the server answers, and not before", async () => {
   const html = await (await startWorker({ fetch: offline }).handle(page("/a-game"))).text();
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];

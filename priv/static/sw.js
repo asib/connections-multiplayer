@@ -4,8 +4,8 @@
 // as the LiveView websocket, voice chat, form posts and static files, to the
 // browser. Pages always come from the network, and the worker stores
 // nothing, because each page carries a fresh CSRF token and LiveView
-// session. When the network can't be reached, the worker shows an offline
-// page instead of the browser's own error.
+// session. When the server can't be reached, or Fly's proxy answers because
+// the app is down, the worker shows a "Can't connect" page instead.
 //
 // Static files don't need the worker: Plug.Static serves their digested
 // URLs, which end in "?vsn=d", with a cache-control header that lets the
@@ -32,12 +32,19 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+// Fly's proxy answers with these when the app is down, restarting or still
+// starting. Phoenix never sends them, so the app's own error pages still
+// pass through.
+const PROXY_ERRORS = new Set([502, 503, 504]);
+
 async function page(event) {
   try {
-    return (await event.preloadResponse) ?? (await fetch(event.request));
+    const response = (await event.preloadResponse) ?? (await fetch(event.request));
+    if (!PROXY_ERRORS.has(response.status)) return response;
   } catch {
-    return new Response(OFFLINE_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
+    // The network can't reach the server.
   }
+  return new Response(OFFLINE_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
 const OFFLINE_PAGE = `<!DOCTYPE html>
@@ -90,7 +97,7 @@ const OFFLINE_PAGE = `<!DOCTYPE html>
       <path fill="#BC70C4" d="M9.6,2.3v3.2H2.3V3.5c0-0.7,0.6-1.3,1.3-1.3H9.6z"/>
     </svg>
     <h1>Can't connect</h1>
-    <p>Connections Multiplayer can't reach its server. Check your internet connection. This page will reload as soon as the server answers.</p>
+    <p>Connections Multiplayer can't reach its server. Check your internet connection, or wait a moment if the server is restarting. This page will reload as soon as the server answers.</p>
     <button type="button" onclick="location.reload()">Try again</button>
   </main>
   <script>

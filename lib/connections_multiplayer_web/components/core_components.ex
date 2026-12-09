@@ -606,12 +606,7 @@ defmodule ConnectionsMultiplayerWeb.CoreComponents do
 
   def tooltip(assigns) do
     ~H"""
-    <div
-      id={@id || random_id("tt")}
-      class={["tooltip", @class]}
-      role="tooltip"
-      phx-hook="TooltipHook"
-    >
+    <div id={@id || random_id("tt")} class={["tooltip", @class]} role="tooltip" phx-hook="TooltipHook">
       {render_slot(@inner_block)}
       <div class="arrow" data-popper-arrow></div>
     </div>

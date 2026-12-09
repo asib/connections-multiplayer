@@ -105,8 +105,8 @@ defmodule ConnectionsMultiplayerWeb.VoiceChat do
   Returns the players in the voice chat of `game_id`, each with whether they
   are speaking.
 
-  A player in voice chat from more than one tab is speaking when any of the
-  tabs is.
+  For a moment while a player's voice chat reconnects, the old and new peers
+  can both list the player. The player is speaking when either peer says so.
   """
   @spec players(String.t()) :: %{String.t() => boolean()}
   def players(game_id) do

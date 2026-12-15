@@ -21,10 +21,19 @@ defmodule ConnectionsMultiplayerWeb.LobbyLiveTest do
     assert_eventually(fn -> has_element?(view, game_link(game_id), "1 player") end)
     bob = online(game_id, "Bob-1")
     assert_eventually(fn -> has_element?(view, game_link(game_id), "2 players") end)
+    assert avatars(view, game_id) == ["Alice", "Bob"]
 
     leave(alice)
     leave(bob)
     assert_eventually(fn -> not has_element?(view, game_link(game_id)) end)
+  end
+
+  test "shows the avatars of at most four of a game's players", %{conn: conn, game_id: game_id} do
+    for player <- ["Alice-1", "Bob-1", "Carol-1", "Dave-1", "Erin-1"], do: online(game_id, player)
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    assert_eventually(fn -> has_element?(view, game_link(game_id), "5 players") end)
+    assert avatars(view, game_id) == ["Alice", "Bob", "Carol", "Dave"]
   end
 
   test "takes the viewer to a game when the viewer clicks it", %{conn: conn, game_id: game_id} do
@@ -49,6 +58,16 @@ defmodule ConnectionsMultiplayerWeb.LobbyLiveTest do
   end
 
   defp game_link(game_id), do: ~s(a[href="/#{game_id}"])
+
+  # The animals of the avatars in the game's link.
+  defp avatars(view, game_id) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find(game_link(game_id) <> " img")
+    |> Floki.attribute("src")
+    |> Enum.map(&Path.basename(&1, ".png"))
+  end
 
   defp summary(games) do
     render_component(&LobbyLive.games_summary/1, games: games)

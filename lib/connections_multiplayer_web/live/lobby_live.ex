@@ -1,7 +1,13 @@
 defmodule ConnectionsMultiplayerWeb.LobbyLive do
   use ConnectionsMultiplayerWeb, :live_view
 
+  import ConnectionsMultiplayerWeb.AvatarComponents, only: [small_avatar: 1]
+
   alias ConnectionsMultiplayerWeb.ActiveGames
+
+  # How many of a game's players the list shows avatars for. The list says
+  # how many players there are in words too.
+  @avatars_shown 4
 
   @impl true
   def mount(_params, _session, socket) do
@@ -52,11 +58,21 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
             <li :for={game <- @games}>
               <.link
                 navigate={~p"/#{game.id}"}
-                class="flex items-center justify-between gap-4 rounded-lg bg-white/60 px-4 py-3 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black"
+                class="flex flex-col gap-2 rounded-lg bg-white/60 px-4 py-3 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black sm:flex-row sm:items-center sm:justify-between sm:gap-4"
               >
                 <span class="min-w-0 font-bold [overflow-wrap:anywhere]">{game.id}</span>
-                <span class="shrink-0 text-sm">
-                  {length(game.players)} {plural(length(game.players), "player", "players")}
+                <span class="flex shrink-0 items-center gap-2">
+                  <span class="flex -space-x-2">
+                    <.small_avatar
+                      :for={player <- shown_players(game.players)}
+                      player={player.id}
+                      colour={player.colour}
+                      class="size-7 ring-2 ring-white"
+                    />
+                  </span>
+                  <span class="text-sm">
+                    {length(game.players)} {plural(length(game.players), "player", "players")}
+                  </span>
                 </span>
               </.link>
             </li>
@@ -90,6 +106,8 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
     </p>
     """
   end
+
+  defp shown_players(players), do: Enum.take(players, @avatars_shown)
 
   defp plural(1, one, _many), do: one
   defp plural(_count, _one, many), do: many

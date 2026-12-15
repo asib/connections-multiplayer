@@ -18,6 +18,10 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
 - No shuffle: I never found shuffling useful for this sort of puzzle, so I didn't bother to implement it.
 - Hints: On really hard days were I was having no luck, I often wanted a bit of a hint to get me going, rather than literally just brute forcing until I got an "almost there" prompt.
 
+## Joining a game
+
+The home page lists the games being played right now, newest first, with each game's players. Click a game to join it, or **New Game** to start one. Anyone who opens the home page can see and join every game that has players online.
+
 ## Voice chat
 
 **Join voice chat** on a game's page talks to everyone else in that game who has joined. Everyone on the game's page can see who has joined, whether or not the viewer has joined too: the avatars of players in voice chat carry a microphone badge, and a green ring goes around a player's avatar while the player speaks.
@@ -46,7 +50,7 @@ The app is a progressive web app, so players can install it and run it in its ow
 
 The installed app still needs an internet connection, because the game runs on the server. When it can't reach the server, or the server is down or restarting, it shows a "Can't connect" page, which reloads as soon as the server answers. The service worker, `priv/static/sw.js`, stores nothing: pages always come from the server, and static files rely on the browser's HTTP cache.
 
-Voice chat works in the installed app as it does in a browser tab. iOS suspends home-screen apps in the background, though, so on iPhone and iPad voice chat stops while the app is in the background or the screen is locked. Game links also open in Safari there, rather than in the installed app.
+Voice chat works in the installed app as it does in a browser tab. iOS suspends home-screen apps in the background, though, so on iPhone and iPad voice chat stops while the app is in the background or the screen is locked. Game links also open in Safari there, rather than in the installed app, but players can open the installed app and join the game from the home page's list.
 
 ## Starting the server
 

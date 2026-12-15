@@ -14,8 +14,8 @@ defmodule ConnectionsMultiplayerWeb.ActiveGamesTest do
     alice = online(game_id, "Alice-1", "bg-red-200")
     assert_eventually(fn -> players(game_id) == [%{id: "Alice-1", colour: "bg-red-200"}] end)
 
-    # Bob has the game open in two tabs.
-    bob_tabs = for _tab <- 1..2, do: online(game_id, "Bob-1", "bg-blue-200")
+    # Presence tracks Bob twice under one id.
+    bobs = for _bob <- 1..2, do: online(game_id, "Bob-1", "bg-blue-200")
 
     assert_eventually(fn ->
       players(game_id) == [
@@ -25,10 +25,10 @@ defmodule ConnectionsMultiplayerWeb.ActiveGamesTest do
     end)
 
     leave(alice)
-    leave(hd(bob_tabs))
+    leave(hd(bobs))
     assert_eventually(fn -> players(game_id) == [%{id: "Bob-1", colour: "bg-blue-200"}] end)
 
-    leave(List.last(bob_tabs))
+    leave(List.last(bobs))
     assert_eventually(fn -> players(game_id) == nil end)
   end
 

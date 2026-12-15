@@ -98,7 +98,7 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
 
   @doc """
   Renders how many games are being played, and how many players are online
-  in them. A player in several games counts once.
+  in them, counting each avatar id once.
   """
   attr :games, :list, required: true, doc: "the games, as `ActiveGames.list/0` returns them"
 

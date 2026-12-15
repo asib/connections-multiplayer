@@ -75,8 +75,14 @@ defmodule ConnectionsMultiplayerWeb.ActiveGames do
   def handle_cast({:update, game_id, players}, state) do
     new_state = put_players(state, game_id, Enum.sort_by(players, & &1.id))
 
+    # Each node's ActiveGames hears its own Presence's diffs and answers its
+    # own node's list/0 calls, so it tells only its own node's subscribers.
     if new_state != state do
-      PubSub.broadcast(ConnectionsMultiplayer.PubSub, @topic, {__MODULE__, games(new_state)})
+      PubSub.local_broadcast(
+        ConnectionsMultiplayer.PubSub,
+        @topic,
+        {__MODULE__, games(new_state)}
+      )
     end
 
     {:noreply, new_state}

@@ -129,6 +129,10 @@
 -->
 <input type="hidden" id="user-avatar" value={assigns[:avatar]} />
 <input type="hidden" id="user-colour" value={assigns[:colour]} />
+<%!-- The game's id as the server has it, decoded from the URL, so that the
+browser tracks the player under the same game as the server. Empty on pages
+other than a game's. --%>
+<input type="hidden" id="game-id" value={assigns[:game_id]} />
 <input type="hidden" id="current-uri-path" value={@current_uri_path} phx-hook="PresenceTrigger" />
 
 <div id="phrase-trigger" aria-hidden="true" phx-hook="PhraseTrigger" class="hidden"></div>

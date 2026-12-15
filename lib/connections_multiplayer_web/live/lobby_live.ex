@@ -1,20 +1,15 @@
 defmodule ConnectionsMultiplayerWeb.LobbyLive do
   use ConnectionsMultiplayerWeb, :live_view
 
-  alias ConnectionsMultiplayerWeb.GameRegistry
+  alias ConnectionsMultiplayerWeb.ActiveGames
 
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket) do
-      GameRegistry.subscribe_registry_updates()
+      ActiveGames.subscribe()
     end
 
-    socket =
-      socket
-      |> assign(:active_games_count, GameRegistry.active_games_count())
-      |> assign(:active_players_count, GameRegistry.active_players_count())
-
-    {:ok, socket}
+    {:ok, assign(socket, :games, ActiveGames.list())}
   end
 
   @impl true
@@ -23,28 +18,16 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
   end
 
   @impl true
-  def handle_info(
-        {ConnectionsMultiplayerWeb.GameRegistry, {:new_active_games_count, active_games_count}},
-        socket
-      ) do
-    {:noreply, assign(socket, :active_games_count, active_games_count)}
-  end
-
-  @impl true
-  def handle_info(
-        {ConnectionsMultiplayerWeb.GameRegistry,
-         {:new_active_players_count, active_players_count}},
-        socket
-      ) do
-    {:noreply, assign(socket, :active_players_count, active_players_count)}
+  def handle_info({ActiveGames, games}, socket) do
+    {:noreply, assign(socket, :games, games)}
   end
 
   @impl true
   def render(assigns) do
     ~H"""
     <div class="flex flex-col items-center justify-center h-full w-full">
-      <div class="flex flex-col flex-wrap items-center justify-center content-center lg:grid lg:grid-rows-[1fr,min-content,1fr] h-[calc(100%-26vh)] lg:h-[calc(100%-34vh)] w-full rounded-lg bg-[rgb(179,167,254)] p-4 mx-4">
-        <h1 class="text-2xl md:text-3xl font-[Charter] text-center pb-8 lg:self-end">
+      <div class="grid grid-rows-[1fr,min-content,minmax(0,1fr)] justify-items-center h-[calc(100%-26vh)] lg:h-[calc(100%-34vh)] w-full rounded-lg bg-[rgb(179,167,254)] p-4 mx-4">
+        <h1 class="text-2xl md:text-3xl font-[Charter] text-center pb-8 self-end">
           Connections Multiplayer
         </h1>
 
@@ -55,17 +38,61 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
           >
             New Game
           </button>
-          <p class="pt-4 text-center">
-            <span class="font-bold">{@active_games_count}</span>
-            games are currently being played with
-            <span class="font-bold">{@active_players_count}</span>
-            players online.
-          </p>
+          <.games_summary games={@games} />
+        </div>
+
+        <%!-- The list is positioned absolutely, so that its length doesn't
+        count towards the card's height. A long list scrolls within the
+        card's last row instead of making the card, and the page, taller. --%>
+        <div :if={@games != []} class="relative mt-6 w-full max-w-md">
+          <ul
+            aria-label="Games being played"
+            class="absolute inset-x-0 top-0 max-h-full overflow-y-auto space-y-2"
+          >
+            <li :for={game <- @games}>
+              <.link
+                navigate={~p"/#{game.id}"}
+                class="flex items-center justify-between gap-4 rounded-lg bg-white/60 px-4 py-3 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black"
+              >
+                <span class="min-w-0 font-bold [overflow-wrap:anywhere]">{game.id}</span>
+                <span class="shrink-0 text-sm">
+                  {length(game.players)} {plural(length(game.players), "player", "players")}
+                </span>
+              </.link>
+            </li>
+          </ul>
         </div>
       </div>
     </div>
     """
   end
+
+  @doc """
+  Renders how many games are being played, and how many players are online
+  in them. A player in several games counts once.
+  """
+  attr :games, :list, required: true, doc: "the games, as `ActiveGames.list/0` returns them"
+
+  def games_summary(assigns) do
+    assigns =
+      assign(assigns,
+        games_count: length(assigns.games),
+        players_count:
+          assigns.games |> Enum.flat_map(& &1.players) |> Enum.uniq_by(& &1.id) |> length()
+      )
+
+    ~H"""
+    <p class="pt-4 text-center">
+      <span class="font-bold">{@games_count}</span>
+      {plural(@games_count, "game is", "games are")} currently being played with
+      <span class="font-bold">{@players_count}</span>
+      {plural(@players_count, "player", "players")} online.
+    </p>
+    """
+  end
+
+  defp plural(1, one, _many), do: one
+  defp plural(_count, _one, many), do: many
 
   defp random_game_id() do
     MnemonicSlugs.generate_slug(3)

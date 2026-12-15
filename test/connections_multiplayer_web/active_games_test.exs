@@ -4,6 +4,7 @@ defmodule ConnectionsMultiplayerWeb.ActiveGamesTest do
   use ExUnit.Case, async: true
 
   import ConnectionsMultiplayerWeb.Eventually
+  import ConnectionsMultiplayerWeb.PlayerStandIn
 
   alias ConnectionsMultiplayerWeb.ActiveGames
   alias ConnectionsMultiplayerWeb.Presence
@@ -57,7 +58,13 @@ defmodule ConnectionsMultiplayerWeb.ActiveGamesTest do
   test "leaves out players tracked under topics other than a game's players" do
     voice_chat_only = new_game_id()
     game_id = new_game_id()
-    track("voice_chat_players:#{voice_chat_only}", "Alice-1", %{id: "Alice-1", speaking?: false})
+
+    {:ok, _ref} =
+      Presence.track(self(), "voice_chat_players:#{voice_chat_only}", "Alice-1", %{
+        id: "Alice-1",
+        speaking?: false
+      })
+
     online(game_id, "Bob-1", "bg-blue-200")
 
     # Presence reports the two topics in order, so once the game is listed,
@@ -67,20 +74,6 @@ defmodule ConnectionsMultiplayerWeb.ActiveGamesTest do
   end
 
   defp new_game_id, do: "game-#{System.unique_integer([:positive])}"
-
-  # Starts a stand-in for a player with the game open in one tab. The
-  # stand-in is linked to the test, so the stand-in ends with the test.
-  defp online(game_id, player, colour) do
-    track("game:#{game_id}:online_users", player, %{id: player, colour: colour})
-  end
-
-  defp track(topic, player, meta) do
-    pid = spawn_link(fn -> receive(do: (:leave -> :ok)) end)
-    {:ok, _ref} = Presence.track(pid, topic, player, meta)
-    pid
-  end
-
-  defp leave(pid), do: send(pid, :leave)
 
   defp players(game_id), do: players(ActiveGames.list(), game_id)
 

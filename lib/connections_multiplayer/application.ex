@@ -18,8 +18,8 @@ defmodule ConnectionsMultiplayer.Application do
       {Phoenix.PubSub, name: ConnectionsMultiplayer.PubSub},
       ConnectionsMultiplayerWeb.GameRegistry,
       # Before Presence, which reports games' players to ActiveGames. If either
-      # restarts, the home page's list can be wrong for a while: see
-      # ActiveGames.
+      # restarts, the home page's list can be wrong until the affected games'
+      # players next change: see ActiveGames.
       ConnectionsMultiplayerWeb.ActiveGames,
       ConnectionsMultiplayerWeb.Presence,
       ConnectionsMultiplayerWeb.VoiceChat,

@@ -26,8 +26,9 @@ defmodule ConnectionsMultiplayerWeb.ActiveGames do
   end
 
   @doc """
-  Returns the games with players online. The game whose first player arrived
-  most recently comes first.
+  Returns the games with players online, in the order their first players
+  arrived. A new game goes at the end, so games keep their places as others
+  come and go. A game whose players all leave starts again at the end.
   """
   @spec list() :: [game]
   def list do
@@ -98,7 +99,7 @@ defmodule ConnectionsMultiplayerWeb.ActiveGames do
   defp games(state) do
     state.games
     |> Map.values()
-    |> Enum.sort_by(fn {arrival, _game} -> arrival end, :desc)
+    |> Enum.sort_by(fn {arrival, _game} -> arrival end)
     |> Enum.map(fn {_arrival, game} -> game end)
   end
 end

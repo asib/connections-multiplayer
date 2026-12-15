@@ -32,17 +32,24 @@ defmodule ConnectionsMultiplayerWeb.ActiveGamesTest do
     assert_eventually(fn -> players(game_id) == nil end)
   end
 
-  test "puts the game whose first player arrived most recently first" do
+  test "keeps games in the order their first players arrived" do
     [older, newer] = [new_game_id(), new_game_id()]
-    online(older, "Alice-1", "bg-red-200")
+    alice = online(older, "Alice-1", "bg-red-200")
     assert_eventually(fn -> players(older) end)
     online(newer, "Bob-1", "bg-blue-200")
-    assert_eventually(fn -> order(older, newer) == [newer, older] end)
+    assert_eventually(fn -> order(older, newer) == [older, newer] end)
 
-    # More players arriving doesn't move a game up.
-    online(older, "Carol-1", "bg-green-200")
+    # More players arriving doesn't move a game.
+    carol = online(older, "Carol-1", "bg-green-200")
     assert_eventually(fn -> length(players(older)) == 2 end)
-    assert order(older, newer) == [newer, older]
+    assert order(older, newer) == [older, newer]
+
+    # A game that empties and fills again starts again at the end.
+    leave(alice)
+    leave(carol)
+    assert_eventually(fn -> players(older) == nil end)
+    online(older, "Dave-1", "bg-red-200")
+    assert_eventually(fn -> order(older, newer) == [newer, older] end)
   end
 
   test "tells subscribers the whole list whenever it changes" do

@@ -20,7 +20,7 @@ A multiplayer version of the [NYT Connections](https://www.nytimes.com/games/con
 
 ## Joining a game
 
-The home page lists the games being played right now, newest first, with each game's players. Click a game to join it, or **New Game** to start one. Anyone who opens the home page can see and join every game that has players online.
+The home page lists the games being played right now, in the order they started, with each game's players. Click a game to join it, or **New Game** to start one. Anyone who opens the home page can see and join every game that has players online.
 
 ## Voice chat
 

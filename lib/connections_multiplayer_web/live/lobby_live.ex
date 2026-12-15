@@ -55,7 +55,10 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
             aria-label="Games being played"
             class="absolute inset-x-0 top-0 max-h-full overflow-y-auto space-y-2"
           >
-            <li :for={game <- @games}>
+            <%!-- The ids tie each item to its game, so that LiveView patches
+            items by game rather than by position, and the link with keyboard
+            focus keeps pointing at the same game as the list changes. --%>
+            <li :for={game <- @games} id={"active-game-#{game.id}"}>
               <.link
                 navigate={~p"/#{game.id}"}
                 class="flex flex-col gap-2 rounded-lg bg-white/60 px-4 py-3 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black sm:flex-row sm:items-center sm:justify-between sm:gap-4"

@@ -7,6 +7,12 @@ defmodule ConnectionsMultiplayerWeb.ActiveGames do
   online players with `update/2`. `list/0` returns the games, and a process
   that calls `subscribe/0` gets the whole list again, as
   `{ConnectionsMultiplayerWeb.ActiveGames, games}`, whenever the list changes.
+
+  ActiveGames only hears about changes, so the list is right only while
+  ActiveGames and Presence both keep running. After ActiveGames restarts,
+  games are missing from the list until their players next change. After
+  Presence restarts, games stay listed after their players have gone. Neither
+  process should crash in normal running.
   """
 
   use GenServer

@@ -26,7 +26,7 @@ defmodule ConnectionsMultiplayerWeb.LobbyLive do
   def render(assigns) do
     ~H"""
     <div class="flex flex-col items-center justify-center h-full w-full">
-      <div class="grid grid-rows-[1fr,min-content,minmax(0,1fr)] justify-items-center h-[calc(100%-26vh)] lg:h-[calc(100%-34vh)] w-full rounded-lg bg-[rgb(179,167,254)] p-4 mx-4">
+      <div class="grid grid-rows-[1fr,min-content,minmax(0,1fr)] justify-items-center h-[calc(100%-26vh)] lg:h-[calc(100%-34vh)] w-[calc(100%-2rem)] rounded-lg bg-[rgb(179,167,254)] p-4">
         <h1 class="text-2xl md:text-3xl font-[Charter] text-center pb-8 self-end">
           Connections Multiplayer
         </h1>

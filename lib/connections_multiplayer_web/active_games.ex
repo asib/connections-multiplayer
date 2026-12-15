@@ -12,8 +12,7 @@ defmodule ConnectionsMultiplayerWeb.ActiveGames do
   ActiveGames and Presence both keep running. After ActiveGames restarts,
   games are missing from the list until their players next change. After
   Presence restarts, games stay listed after their players have gone, until
-  someone joins them again. Neither
-  process should crash in normal running.
+  someone joins them again. Neither process should crash in normal running.
   """
 
   use GenServer

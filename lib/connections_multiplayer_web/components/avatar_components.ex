@@ -99,9 +99,10 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
   @doc """
   Returns the animal in the avatar id `id`, such as `Duck` for `Duck-1234`.
 
-  Browsers send their avatar ids when they join a game, so an id may not
-  have the form the server gives out. Such an id gives everything before its
-  first hyphen, rather than crashing every page that shows the player.
+  `ConnectionsMultiplayerWeb.GameChannel` turns away avatar ids of any other
+  form. Should one get through, `avatar_name/1` returns everything before
+  the id's first hyphen, rather than crashing every page that shows the
+  player.
   """
   def avatar_name(nil), do: nil
   def avatar_name(""), do: nil

@@ -17,6 +17,10 @@ defmodule ConnectionsMultiplayer.Application do
        query: Application.get_env(:connections_multiplayer, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: ConnectionsMultiplayer.PubSub},
       ConnectionsMultiplayerWeb.GameRegistry,
+      # Before Presence, which reports games' players to ActiveGames. If either
+      # restarts, the home page's list can be wrong until the affected games'
+      # players next change: see ActiveGames.
+      ConnectionsMultiplayerWeb.ActiveGames,
       ConnectionsMultiplayerWeb.Presence,
       ConnectionsMultiplayerWeb.VoiceChat,
       # Start a worker by calling: ConnectionsMultiplayer.Worker.start_link(arg)

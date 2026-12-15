@@ -3,15 +3,12 @@ defmodule ConnectionsMultiplayerWeb.GameRegistry do
 
   alias Phoenix.PubSub
   alias ConnectionsMultiplayerWeb.Game
-  alias ConnectionsMultiplayerWeb.Presence
-
-  @registry_pubsub_topic "game_registry:updates"
 
   @impl true
   def init(_) do
     tid = :ets.new(:game_registry, [:named_table, :public, write_concurrency: true])
 
-    {:ok, %{tid: tid, active_players: calculate_active_players(tid)}}
+    {:ok, %{tid: tid}}
   end
 
   @impl true
@@ -21,16 +18,7 @@ defmodule ConnectionsMultiplayerWeb.GameRegistry do
       {:reply, {:ok, game_state}, state}
     else
       _ ->
-        Presence.subscribe(game_id)
-        new_game = create_new_game(tid, game_id)
-
-        PubSub.broadcast(
-          ConnectionsMultiplayer.PubSub,
-          @registry_pubsub_topic,
-          {__MODULE__, {:new_active_games_count, :ets.info(tid, :size)}}
-        )
-
-        {:reply, new_game, state}
+        {:reply, create_new_game(tid, game_id), state}
     end
   end
 
@@ -88,64 +76,6 @@ defmodule ConnectionsMultiplayerWeb.GameRegistry do
     end
   end
 
-  @impl true
-  def handle_call(:active_games_count, _from, %{tid: tid} = state) do
-    {:reply, :ets.info(tid, :size), state}
-  end
-
-  @impl true
-  def handle_call(
-        :active_players_count,
-        _from,
-        %{active_players: active_players} = state
-      ) do
-    {:reply, MapSet.size(active_players), state}
-  end
-
-  @impl true
-  def handle_info(
-        {ConnectionsMultiplayerWeb.Presence, {:join, %{id: presence_id}}},
-        %{active_players: active_players} = state
-      ) do
-    new_state = %{state | active_players: MapSet.put(active_players, presence_id)}
-
-    PubSub.broadcast(
-      ConnectionsMultiplayer.PubSub,
-      @registry_pubsub_topic,
-      {__MODULE__, {:new_active_players_count, MapSet.size(new_state.active_players)}}
-    )
-
-    {:noreply, new_state}
-  end
-
-  @impl true
-  def handle_info(
-        {ConnectionsMultiplayerWeb.Presence, {:leave, %{id: presence_id, metas: metas}}},
-        %{active_players: active_players} = state
-      ) do
-    if metas == [] do
-      new_state = %{state | active_players: MapSet.delete(active_players, presence_id)}
-
-      PubSub.broadcast(
-        ConnectionsMultiplayer.PubSub,
-        @registry_pubsub_topic,
-        {__MODULE__, {:new_active_players_count, MapSet.size(new_state.active_players)}}
-      )
-
-      {:noreply, new_state}
-    else
-      {:noreply, state}
-    end
-  end
-
-  defp calculate_active_players(tid) do
-    :ets.tab2list(tid)
-    |> Stream.map(fn {game_id, _} -> game_id end)
-    |> Stream.flat_map(&Presence.list_online_users/1)
-    |> Stream.map(fn %{id: presence_id} -> presence_id end)
-    |> MapSet.new()
-  end
-
   defp create_new_game(tid, game_id) do
     with {:ok, new_game_pid} <- Game.start_link(),
          {:ok, game_state} <- Game.load(new_game_pid),
@@ -185,19 +115,7 @@ defmodule ConnectionsMultiplayerWeb.GameRegistry do
     GenServer.call(__MODULE__, {:hint, game_id})
   end
 
-  def active_games_count() do
-    GenServer.call(__MODULE__, :active_games_count)
-  end
-
-  def active_players_count() do
-    GenServer.call(__MODULE__, :active_players_count)
-  end
-
   def subscribe(game_id) do
     PubSub.subscribe(ConnectionsMultiplayer.PubSub, "game:#{game_id}")
-  end
-
-  def subscribe_registry_updates() do
-    PubSub.subscribe(ConnectionsMultiplayer.PubSub, @registry_pubsub_topic)
   end
 end

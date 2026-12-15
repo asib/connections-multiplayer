@@ -69,6 +69,22 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
     """
   end
 
+  @doc """
+  Renders a player's avatar small, for lists that also say in words what the
+  avatars show. Screen readers skip it.
+  """
+  attr :player, :string, required: true, doc: "the player's avatar id, such as `Duck-1234`"
+  attr :colour, :string, required: true, doc: "the Tailwind class of the player's colour"
+  attr :class, :any, default: nil, doc: "classes for the avatar's size and ring"
+
+  def small_avatar(assigns) do
+    ~H"""
+    <span aria-hidden="true" class={["block rounded-full", @colour, @class]}>
+      <img src={"/images/avatars/#{avatar_name(@player)}.png"} alt="" class="w-full p-1.5" />
+    </span>
+    """
+  end
+
   defp label(player, in_voice_chat, speaking) do
     status =
       cond do
@@ -82,13 +98,17 @@ defmodule ConnectionsMultiplayerWeb.AvatarComponents do
 
   @doc """
   Returns the animal in the avatar id `id`, such as `Duck` for `Duck-1234`.
+
+  `ConnectionsMultiplayerWeb.GameChannel` turns away avatar ids of any other
+  form. Should one get through, `avatar_name/1` returns everything before
+  the id's first hyphen, rather than crashing every page that shows the
+  player.
   """
   def avatar_name(nil), do: nil
   def avatar_name(""), do: nil
 
   def avatar_name(id) do
-    [name, _] = String.split(id, "-")
-    name
+    id |> String.split("-", parts: 2) |> hd()
   end
 
   @doc """

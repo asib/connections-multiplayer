@@ -136,6 +136,24 @@ defmodule ConnectionsMultiplayerWeb.Hooks.InitAssigns do
     {:cont, socket}
   end
 
+  @doc """
+  Returns whether `avatar` has the form of the avatar ids that `on_mount/4`
+  gives out: one of the animals, a hyphen and a number.
+  """
+  def avatar?(avatar) when is_binary(avatar) do
+    case String.split(avatar, "-") do
+      [animal, number] -> animal in @avatars and number =~ ~r/\A[0-9]+\z/
+      _parts -> false
+    end
+  end
+
+  def avatar?(_avatar), do: false
+
+  @doc """
+  Returns whether `colour` is one of the colours that `on_mount/4` gives out.
+  """
+  def colour?(colour), do: colour in @colours
+
   defp save_request_path(_params, url, socket),
     do: {:cont, assign(socket, :current_uri_path, URI.parse(url).path)}
 end

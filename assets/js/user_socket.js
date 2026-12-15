@@ -15,7 +15,7 @@ function connectAndJoinChannel() {
   // token for authentication. Read below how it should be used.
   avatar = document.querySelector("#user-avatar").value;
   colour = document.querySelector("#user-colour").value;
-  gameId = window.location.pathname.split('/').pop();
+  gameId = document.querySelector("#game-id").value;
 
   if (avatar === undefined
     || avatar === null
@@ -43,7 +43,7 @@ function connectAndJoinChannel() {
 function setupSocket() {
   if (avatar == document.querySelector("#user-avatar").value
     && colour == document.querySelector("#user-colour").value
-    && gameId == window.location.pathname.split('/').pop()) {
+    && gameId == document.querySelector("#game-id").value) {
     return;
   }
 

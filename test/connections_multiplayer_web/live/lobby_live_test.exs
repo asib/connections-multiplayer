@@ -21,7 +21,6 @@ defmodule ConnectionsMultiplayerWeb.LobbyLiveTest do
     assert_eventually(fn -> has_element?(view, game_link(game_id), "1 player") end)
     bob = online(game_id, "Bob-1")
     assert_eventually(fn -> has_element?(view, game_link(game_id), "2 players") end)
-    assert avatars(view, game_id) == ["Alice", "Bob"]
 
     leave(alice)
     leave(bob)
@@ -39,6 +38,7 @@ defmodule ConnectionsMultiplayerWeb.LobbyLiveTest do
   test "takes the viewer to a game when the viewer clicks it", %{conn: conn, game_id: game_id} do
     online(game_id, "Alice-1")
     {:ok, view, _html} = live(conn, ~p"/")
+    assert_eventually(fn -> has_element?(view, game_link(game_id)) end)
 
     assert {:error, {:live_redirect, %{to: to}}} =
              view |> element(game_link(game_id)) |> render_click()

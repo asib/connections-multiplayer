@@ -17,6 +17,8 @@ defmodule ConnectionsMultiplayer.Application do
        query: Application.get_env(:connections_multiplayer, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: ConnectionsMultiplayer.PubSub},
       ConnectionsMultiplayerWeb.GameRegistry,
+      # Before Presence, which reports games' players to ActiveGames.
+      ConnectionsMultiplayerWeb.ActiveGames,
       ConnectionsMultiplayerWeb.Presence,
       ConnectionsMultiplayerWeb.VoiceChat,
       # Start a worker by calling: ConnectionsMultiplayer.Worker.start_link(arg)
